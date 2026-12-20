@@ -7,7 +7,7 @@ use serde::Serialize;
 
 use std::collections::HashSet;
 use std::fs;
-use rayon::prelude::*; // Import for parallel iterators
+use rayon::prelude::*;
 
 #[command]
 pub async fn save_crop_data(path: String, data: ImageCropData) -> Result<(), String> {
@@ -21,7 +21,7 @@ pub async fn load_crop_data(path: String) -> Result<LoadedCropData, String> {
     run_blocking(move || Ok(crate::sidecar::load(&path))).await
 }
 
-use super::image_processing; // Import the image_processing module
+use super::image_processing;
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]

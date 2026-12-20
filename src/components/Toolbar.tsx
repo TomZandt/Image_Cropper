@@ -16,14 +16,13 @@ const Toolbar: React.FC = () => {
     try {
       const selectedPath: string | null = await invoke('select_folder');
       if (selectedPath) {
-        // Use the new load_folder command
         const scan: ScanResult = await invoke('load_folder', { path: selectedPath });
         setSkippedEntries(scan.skipped);
         const loadedImages: ImageFile[] = scan.images.map((img) => ({
           path: img.path,
           name: img.name,
           data: withDefaultVersion(img.data, uuidv4),
-          thumbnail: '', // Thumbnail will be loaded separately
+          thumbnail: '',
         }));
         clearNotices();
         setFolderMessage(scan.images.length === 0 ? 'No supported images (JPEG or PNG) in this folder.' : null);

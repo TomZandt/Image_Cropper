@@ -61,18 +61,17 @@ function App() {
     };
   }, []);
 
-  // Effect to load thumbnail for the current image
   useEffect(() => {
     async function loadThumbnail() {
       if (currentImage && !currentImage.thumbnail) {
         try {
           const thumb = await invoke<ThumbnailResult>("get_thumbnail", {
             path: currentImage.path,
-            maxDimension: 200, // Smaller dimension for thumbnail
+            maxDimension: 200,
           });
           setImageThumbnail(currentImage.path, thumb.dataUrl, thumb.originalWidth, thumb.originalHeight);
         } catch (error) {
-          console.error("Failed to load thumbnail as base64:", error);
+          console.error("Failed to load thumbnail:", error);
         }
       }
     }

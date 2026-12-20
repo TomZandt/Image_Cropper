@@ -1,8 +1,7 @@
-// src/components/VersionPanel.tsx
 import React, { useEffect, useState } from 'react';
 import { useImageStore, getActiveVersion } from '../stores/imageStore';
 import { CropVersion, Crop, ExportSettings } from '../types';
-import { v4 as uuidv4 } from 'uuid'; // For generating unique IDs
+import { v4 as uuidv4 } from 'uuid';
 import { fullCrop } from '../lib/crop';
 import { PRESETS, Preset, versionFromPreset, uniquePresetName } from '../lib/presets';
 import { validateName, validateJpegQuality, validateLongEdge, validateFormat, FieldResult } from '../lib/version-fields';
@@ -236,7 +235,6 @@ const VersionPanel: React.FC = () => {
                 <option value="jpeg">JPEG</option>
               </select>
             </label>
-            {/* More detailed controls for editing crop and export settings would go here */}
           </div>
         )}
       </CardContent>

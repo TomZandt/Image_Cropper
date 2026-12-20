@@ -1,4 +1,3 @@
-// src-tauri/src/image_processing.rs
 use image::{io::Reader as ImageReader, DynamicImage, GenericImageView, ImageFormat};
 use std::path::Path;
 use crate::sidecar::{Crop, ExportSettings};
@@ -6,7 +5,7 @@ use anyhow::{Result, anyhow};
 use std::fs::File;
 use image::codecs::jpeg::JpegEncoder;
 use image::codecs::png::PngEncoder;
-use image::ImageEncoder; // For the trait
+use image::ImageEncoder;
 
 /// The one resize path, shared by thumbnails and export: scale down so the
 /// long edge is at most `long_edge`; never upscale.
