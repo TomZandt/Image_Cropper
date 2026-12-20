@@ -6,6 +6,7 @@ import ImageCanvas from "./components/ImageCanvas";
 import VersionPanel from "./components/VersionPanel";
 import { useImageStore } from "./stores/imageStore";
 import { invoke } from "@tauri-apps/api/core";
+import type { ThumbnailResult } from "./types";
 
 function App() {
   const { images, currentImageIndex, updateImageCropData } = useImageStore();
@@ -16,7 +17,7 @@ function App() {
     async function loadThumbnail() {
       if (currentImage && !currentImage.thumbnail) {
         try {
-          const base64 = await invoke("get_image_base64", {
+          const thumb = await invoke<ThumbnailResult>("get_image_base64", {
             path: currentImage.path,
             maxDimension: 200, // Smaller dimension for thumbnail
           });
@@ -24,7 +25,9 @@ function App() {
           useImageStore.setState((state) => {
             const imageToUpdate = state.images.find((img) => img.path === currentImage.path);
             if (imageToUpdate) {
-              imageToUpdate.thumbnail = base64 as string;
+              imageToUpdate.thumbnail = thumb.dataUrl;
+              imageToUpdate.originalWidth = thumb.originalWidth;
+              imageToUpdate.originalHeight = thumb.originalHeight;
             }
           });
         } catch (error) {

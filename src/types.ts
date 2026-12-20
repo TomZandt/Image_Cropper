@@ -30,4 +30,13 @@ export interface ImageFile {
   name: string;
   data: ImageCropData;
   thumbnail?: string; // Base64 thumbnail for display
+  originalWidth?: number; // Source pixels
+  originalHeight?: number;
+}
+
+/** Result of the thumbnail call: the preview plus the original size in source pixels. */
+export interface ThumbnailResult {
+  dataUrl: string;
+  originalWidth: number;
+  originalHeight: number;
 }
