@@ -137,7 +137,7 @@ const VersionPanel: React.FC = () => {
   return (
     <aside
       aria-label="Versions"
-      className="order-3 flex w-64 shrink-0 flex-col border-l border-line bg-panel min-[1100px]:w-72 portrait:h-[40%] portrait:max-h-[26rem] portrait:min-h-[14rem] portrait:w-full portrait:border-l-0 portrait:border-t"
+      className="order-3 flex w-64 shrink-0 flex-col border-l border-line bg-panel min-[1100px]:w-72 portrait:h-[34%] portrait:max-h-[20rem] portrait:min-h-[13rem] portrait:w-full portrait:border-l-0 portrait:border-t"
     >
       <div className="flex h-9 shrink-0 items-center justify-between border-b border-line px-3">
         <span className="text-xs text-smoke">Versions</span>

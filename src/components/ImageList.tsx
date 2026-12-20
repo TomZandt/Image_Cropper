@@ -19,7 +19,7 @@ const ImageList: React.FC = () => {
   return (
     <nav
       aria-label="Images"
-      className="order-1 flex w-44 shrink-0 flex-col border-r border-line bg-panel min-[1100px]:w-56 portrait:order-2 portrait:h-32 portrait:w-full portrait:border-r-0 portrait:border-t"
+      className="order-1 flex w-44 shrink-0 flex-col border-r border-line bg-panel min-[1100px]:w-56 portrait:order-2 portrait:h-28 portrait:w-full portrait:border-r-0 portrait:border-t"
     >
       <div className="flex h-9 shrink-0 items-center border-b border-line px-3 text-xs text-smoke portrait:hidden">Images</div>
       {images.length === 0 ? (
@@ -38,7 +38,7 @@ const ImageList: React.FC = () => {
                     on ? 'border-lime bg-[#1e1e1e] text-lime' : 'border-transparent text-paper/80 hover:bg-[#1e1e1e] hover:text-white'
                   }`}
                 >
-                  <span className="flex h-10 w-12 shrink-0 items-center justify-center overflow-hidden bg-stage portrait:h-16 portrait:w-full">
+                  <span className="flex h-10 w-12 shrink-0 items-center justify-center overflow-hidden bg-stage portrait:h-14 portrait:w-full">
                     {image.thumbnail && <img src={image.thumbnail} alt="" className="h-full w-full object-cover" />}
                   </span>
                   <span className="flex min-w-0 flex-col gap-0.5">
