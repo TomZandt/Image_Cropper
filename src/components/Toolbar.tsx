@@ -26,7 +26,7 @@ const Toolbar: React.FC = () => {
                 name: 'Original',
                 aspect: 'Freeform',
                 crop: { x: 0, y: 0, width: 0, height: 0 }, // Will be updated after image loads
-                export: { long_edge: 1080, jpeg_quality: 90 },
+                export: { longEdge: 1080, jpegQuality: 90 },
               },
             ],
             activeVersionId: '', // Will be set to the first version's ID
