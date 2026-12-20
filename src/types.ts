@@ -31,3 +31,13 @@ export interface ImageFile {
   data: ImageCropData;
   thumbnail?: string; // Base64 thumbnail for display
 }
+
+export interface SkippedEntry {
+  name: string;
+  reason: string;
+}
+
+export interface ScanResult {
+  images: { path: string; name: string }[];
+  skipped: SkippedEntry[];
+}

@@ -2,19 +2,21 @@ import React, { useCallback, useEffect } from 'react';
 import { stepIndex, keyToStep } from '../lib/navigation';
 import { invoke } from '@tauri-apps/api/core';
 import { useImageStore } from '../stores/imageStore';
-import { ImageFile, ImageCropData } from '../types';
+import { ImageFile, ImageCropData, ScanResult } from '../types';
 import { v4 as uuidv4 } from 'uuid';
 import { Button } from '../components/ui/button';
 
 const Toolbar: React.FC = () => {
-  const { images, currentImageIndex, setImages, setCurrentImageIndex } = useImageStore();
+  const { images, currentImageIndex, setImages, setCurrentImageIndex, skippedEntries, setSkippedEntries } = useImageStore();
 
   const handleOpenFolder = async () => {
     try {
       const selectedPath: string | null = await invoke('select_folder');
       if (selectedPath) {
         // Use the new load_folder command
-        const imagePaths: string[] = await invoke('load_folder', { path: selectedPath });
+        const scan: ScanResult = await invoke('load_folder', { path: selectedPath });
+        setSkippedEntries(scan.skipped);
+        const imagePaths = scan.images.map((i) => i.path);
         
         const loadedImages: ImageFile[] = imagePaths.map((path) => {
           const name = path.split(/[\\/]/).pop() || '';
@@ -95,6 +97,7 @@ const Toolbar: React.FC = () => {
   }, [step]);
 
   return (
+    <>
     <div className="flex items-center justify-between p-4 bg-gray-800 text-white">
       <h1 className="text-xl font-bold">Image Cropper</h1>
       <div className="flex space-x-4">
@@ -112,6 +115,21 @@ const Toolbar: React.FC = () => {
         </Button>
       </div>
     </div>
+    {skippedEntries.length > 0 && (
+      <details className="px-4 py-2 text-sm bg-amber-100 text-amber-900">
+        <summary>
+          {skippedEntries.length} file{skippedEntries.length === 1 ? '' : 's'} skipped
+        </summary>
+        <ul className="list-disc pl-6">
+          {skippedEntries.map((e) => (
+            <li key={e.name}>
+              {e.name}: {e.reason}
+            </li>
+          ))}
+        </ul>
+      </details>
+    )}
+    </>
   );
 };
 

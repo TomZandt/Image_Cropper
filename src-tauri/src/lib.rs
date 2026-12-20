@@ -1,4 +1,5 @@
 mod commands;
+mod folder_scan;
 mod image_jobs;
 mod image_processing;
 
