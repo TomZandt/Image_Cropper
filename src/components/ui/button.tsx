@@ -10,6 +10,7 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default: "bg-raised text-paper hover:bg-[#2c2c2c] hover:text-white",
+        primary: "bg-paper text-stage hover:bg-white",
         destructive: "bg-transparent text-danger hover:bg-[#2c2c2c]",
         outline: "border border-line bg-transparent text-paper hover:bg-[#2c2c2c] hover:text-white",
         secondary: "bg-raised text-paper hover:bg-[#2c2c2c] hover:text-white",

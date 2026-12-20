@@ -121,22 +121,6 @@ const ImageCanvas: React.FC = () => {
               ))}
             </div>
             <GridToggles />
-            <div className="ml-auto flex items-center gap-1" role="group" aria-label="Edit">
-              <Button variant="ghost" size="sm" onClick={() => undo(imageFile.path)} disabled={!history[imageFile.path]?.past.length} title="Undo (Ctrl+Z)">
-                Undo
-              </Button>
-              <Button variant="ghost" size="sm" onClick={() => redo(imageFile.path)} disabled={!history[imageFile.path]?.future.length} title="Redo (Ctrl+Shift+Z)">
-                Redo
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => source && setActiveCrop(imageFile.path, fitCrop(aspect, source))}
-                title="Put the crop back to the largest one that fits"
-              >
-                Reset crop
-              </Button>
-            </div>
           </>
         ) : (
           <span className="text-xs text-smoke">Crop tools appear when an image is open.</span>
@@ -243,13 +227,31 @@ const ImageCanvas: React.FC = () => {
         )}
         {imageFile && cropRect && activeVersion && (
           <div className="pointer-events-none absolute inset-x-3 bottom-2 flex items-end justify-between gap-3 text-xs">
-            <p className="border border-line bg-stage/85 px-2 py-1 text-paper/90" aria-label="Crop size">
-              {Math.round(activeVersion.crop.width)} x {Math.round(activeVersion.crop.height)} px
-              <span className="text-smoke"> | {activeVersion.name}</span>
-            </p>
+            <div className="flex items-end gap-2">
+              <p className="whitespace-nowrap border border-line bg-stage/85 px-2 py-1 text-paper/90" aria-label="Crop size">
+                {Math.round(activeVersion.crop.width)} x {Math.round(activeVersion.crop.height)} px
+              </p>
+            <div className="pointer-events-auto flex items-center border border-line bg-stage/85" role="group" aria-label="Edit">
+              <Button variant="ghost" size="sm" className="h-7 rounded-none" onClick={() => undo(imageFile.path)} disabled={!history[imageFile.path]?.past.length} title="Undo (Ctrl+Z)">
+                Undo
+              </Button>
+              <Button variant="ghost" size="sm" className="h-7 rounded-none" onClick={() => redo(imageFile.path)} disabled={!history[imageFile.path]?.future.length} title="Redo (Ctrl+Shift+Z)">
+                Redo
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-7 rounded-none"
+                onClick={() => source && setActiveCrop(imageFile.path, fitCrop(aspect, source))}
+                title="Put the crop back to the largest one that fits"
+              >
+                Reset crop
+              </Button>
+            </div>
+            </div>
             <div className="pointer-events-auto flex items-center gap-2">
-              <span className="hidden bg-stage/85 px-2 py-1 text-smoke min-[1100px]:inline">Scroll to zoom, drag to pan</span>
-              <div className="flex items-center border border-line bg-stage/85" role="group" aria-label="Zoom">
+              <span className="hidden whitespace-nowrap bg-stage/85 px-2 py-1 text-smoke min-[1500px]:inline">Scroll to zoom, drag to pan</span>
+              <div className="flex items-center border border-line bg-stage/85" role="group" aria-label="Zoom" title="Scroll to zoom, drag to pan">
                 <button type="button" className={zoomButton} onClick={() => zoomBy(1 / 1.5)} disabled={t.zoom <= MIN_ZOOM} aria-label="Zoom out">
                   -
                 </button>

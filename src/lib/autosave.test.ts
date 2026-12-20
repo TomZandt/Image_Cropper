@@ -44,3 +44,23 @@ test('an image with no saved versions gets one default version; saved ones are k
   const kept = withDefaultVersion({ ...made }, () => 'other');
   assert.equal(kept.activeVersionId, 'new-id');
 });
+
+test("onIdle fires once after the last save lands, and not after a failure", async () => {
+  let idle = 0;
+  const saver = createAutosaver({
+    delayMs: 0,
+    save: async (path) => {
+      if (path === "bad") throw new Error("disk full");
+    },
+    onError: () => {},
+    onIdle: () => idle++,
+  });
+  const data = { versions: [], activeVersionId: "" };
+  saver.schedule("a", data);
+  saver.schedule("b", data);
+  await saver.flush();
+  assert.equal(idle, 1);
+  saver.schedule("bad", data);
+  await saver.flush();
+  assert.equal(idle, 1);
+});

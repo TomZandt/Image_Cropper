@@ -2,6 +2,8 @@ import React from 'react';
 import { useImageStore } from '../stores/imageStore';
 import { ImageFile } from '../types';
 import { fullCrop } from '../lib/crop';
+import { useOpenFolder } from '../lib/useOpenFolder';
+import { Button } from './ui/button';
 
 // An image counts as cropped once any version differs from the whole picture.
 function isCropped(image: ImageFile): boolean {
@@ -15,15 +17,26 @@ function isCropped(image: ImageFile): boolean {
 // A left rail in wide windows; a filmstrip under the stage in tall ones (the `portrait` variant).
 const ImageList: React.FC = () => {
   const { images, currentImageIndex, setCurrentImageIndex } = useImageStore();
+  const openFolder = useOpenFolder();
 
   return (
     <nav
       aria-label="Images"
-      className="order-1 flex w-44 shrink-0 flex-col border-r border-line bg-panel min-[1100px]:w-56 portrait:order-2 portrait:h-28 portrait:w-full portrait:border-r-0 portrait:border-t"
+      className="order-1 flex w-44 shrink-0 flex-col border-r border-line bg-panel min-[1100px]:w-56 portrait:order-2 portrait:h-36 portrait:w-full portrait:border-r-0 portrait:border-t"
     >
-      <div className="flex h-9 shrink-0 items-center border-b border-line px-3 text-xs text-smoke portrait:hidden">Images</div>
+      <div className="flex h-9 shrink-0 items-center justify-between border-b border-line pl-3 pr-1.5 text-xs text-smoke portrait:h-8">
+        <span title="Left and Right arrow keys move between images">
+          Images
+          {currentImageIndex !== null && <span className="ml-2 tabular-nums">{currentImageIndex + 1} of {images.length}</span>}
+        </span>
+        {images.length > 0 && (
+          <Button variant="ghost" size="sm" onClick={openFolder} title="Open a different folder (Ctrl+O)">
+            Open folder
+          </Button>
+        )}
+      </div>
       {images.length === 0 ? (
-        <p className="p-3 text-xs text-smoke">Open a folder to see its JPEG and PNG images here.</p>
+        <p className="p-3 text-xs text-smoke">Images from the folder you open appear here.</p>
       ) : (
         <ul className="flex min-h-0 flex-1 flex-col overflow-y-auto portrait:flex-row portrait:overflow-x-auto portrait:overflow-y-hidden">
           {images.map((image: ImageFile, index: number) => {

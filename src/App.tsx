@@ -19,8 +19,12 @@ const THUMB_EDGE = 160;
 const autosaver = createAutosaver({
   delayMs: 500,
   save: (path, data) => invoke<void>("save_crop_data", { path, data }),
-  onError: (path, error) =>
-    useImageStore.getState().addNotice(`Could not save crop data for ${path.split(/[\\/]/).pop()}: ${String(error)}`),
+  onIdle: () => useImageStore.getState().setSaveState("saved"),
+  onError: (path, error) => {
+    const { addNotice, setSaveState } = useImageStore.getState();
+    setSaveState("error");
+    addNotice(`Could not save crop data for ${path.split(/[\\/]/).pop()}: ${String(error)}`);
+  },
 });
 
 function App() {
@@ -34,7 +38,10 @@ function App() {
       if (state.images === prev.images || state.folderGeneration !== prev.folderGeneration) return;
       const before = new Map(prev.images.map((img) => [img.path, img.data]));
       for (const img of state.images) {
-        if (before.has(img.path) && before.get(img.path) !== img.data) autosaver.schedule(img.path, img.data);
+        if (before.has(img.path) && before.get(img.path) !== img.data) {
+          state.setSaveState("pending");
+          autosaver.schedule(img.path, img.data);
+        }
       }
     });
     return () => {

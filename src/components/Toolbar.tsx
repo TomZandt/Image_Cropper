@@ -1,5 +1,6 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { stepIndex, keyToStep, keyToCommand } from '../lib/navigation';
+import React, { useEffect, useState } from 'react';
+import { keyToStep, keyToCommand } from '../lib/navigation';
+import { useStepImage } from '../lib/useStepImage';
 import { invoke } from '@tauri-apps/api/core';
 import { downloadDir } from '@tauri-apps/api/path';
 import { useImageStore } from '../stores/imageStore';
@@ -8,7 +9,7 @@ import { Button } from '../components/ui/button';
 import { useOpenFolder } from '../lib/useOpenFolder';
 
 const Toolbar: React.FC = () => {
-  const { images, currentImageIndex, setCurrentImageIndex, skippedEntries, notices, folderMessage, undo, redo } = useImageStore();
+  const { images, currentImageIndex, skippedEntries, notices, folderMessage, undo, redo, saveState } = useImageStore();
   const [exportResults, setExportResults] = useState<VersionResult[]>([]);
 
   const openFolder = useOpenFolder();
@@ -75,16 +76,7 @@ const Toolbar: React.FC = () => {
   const handleExport = () => run('export', exportCurrent);
   const handleExportAll = () => run('export', exportEverything);
 
-  const step = useCallback(
-    (delta: 1 | -1) => {
-      const next = stepIndex(currentImageIndex, images.length, delta);
-      if (next !== null) setCurrentImageIndex(next);
-    },
-    [currentImageIndex, images.length, setCurrentImageIndex],
-  );
-
-  const handleNextImage = () => step(1);
-  const handlePreviousImage = () => step(-1);
+  const step = useStepImage();
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -117,42 +109,30 @@ const Toolbar: React.FC = () => {
             'Opening folder...'
           ) : busy === 'export' ? (
             'Exporting...'
-          ) : current ? (
-            <>
-              <span className="text-paper">{current.name}</span>
-              <span className="ml-3">
-                {(currentImageIndex ?? 0) + 1} of {images.length}
-              </span>
-            </>
-          ) : (
-            'No folder open'
-          )}
+          ) : saveState === 'pending' ? (
+            'Saving...'
+          ) : saveState === 'saved' ? (
+            'All changes saved'
+          ) : saveState === 'error' ? (
+            <span className="text-danger">Could not save</span>
+          ) : null}
         </div>
         <div className="flex items-center gap-1.5">
-          <Button onClick={handleOpenFolder} disabled={busy !== null} title="Open a folder of images (Ctrl+O)">
-            Open folder
-          </Button>
-          <span className="mx-1 h-5 w-px bg-line" aria-hidden="true" />
-          <Button onClick={handlePreviousImage} disabled={images.length === 0} aria-label="Previous image" title="Previous image (Left arrow)">
-            Previous
-          </Button>
-          <Button onClick={handleNextImage} disabled={images.length === 0} aria-label="Next image" title="Next image (Right arrow)">
-            Next
-          </Button>
-          <span className="mx-1 h-5 w-px bg-line" aria-hidden="true" />
           <Button
-            onClick={handleExport}
-            disabled={!canExport || busy !== null}
-            title="Export every version of this image into a folder you choose (Ctrl+E)"
-          >
-            Export
-          </Button>
-          <Button
+            variant="outline"
             onClick={handleExportAll}
             disabled={images.length === 0 || busy !== null}
             title="Export every version of every image into a folder you choose (Ctrl+Shift+E)"
           >
-            Export all
+            Export all images
+          </Button>
+          <Button
+            variant="primary"
+            onClick={handleExport}
+            disabled={!canExport || busy !== null}
+            title="Export every version of this image into a folder you choose (Ctrl+E)"
+          >
+            Export this image
           </Button>
         </div>
       </header>

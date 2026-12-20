@@ -105,7 +105,7 @@ export function zoomAt(t: ViewTransform, pointer: { x: number; y: number }, fact
 }
 
 /** The aspect presets a Crop version can be locked to, in display order. */
-export const ASPECT_PRESETS = ["Freeform", "1:1", "4:3", "16:9", "9:16"] as const;
+export const ASPECT_PRESETS = ["Freeform", "1:1", "4:5", "4:3", "3:2", "16:9", "9:16"] as const;
 
 /** Width / height for a preset, or null for Freeform (no lock) or an unknown name. */
 export function aspectRatio(aspect: string): number | null {

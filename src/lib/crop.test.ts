@@ -104,7 +104,7 @@ test("zoom and pan leave the source-pixel crop unchanged", () => {
 });
 
 test("each aspect preset has its ratio and Freeform has none", () => {
-  assert.deepEqual(ASPECT_PRESETS, ["Freeform", "1:1", "4:3", "16:9", "9:16"]);
+  assert.deepEqual(ASPECT_PRESETS, ["Freeform", "1:1", "4:5", "4:3", "3:2", "16:9", "9:16"]);
   assert.equal(aspectRatio("1:1"), 1);
   assert.equal(aspectRatio("4:3"), 4 / 3);
   assert.equal(aspectRatio("16:9"), 16 / 9);

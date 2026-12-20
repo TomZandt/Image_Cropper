@@ -20,6 +20,9 @@ interface ImageStore {
   addNotice: (message: string) => void;
   clearNotices: () => void;
 
+  /** Whether the latest edits have reached the disk. */
+  saveState: 'idle' | 'pending' | 'saved' | 'error';
+  setSaveState: (state: 'idle' | 'pending' | 'saved' | 'error') => void;
   /** Undo and redo lists per image path. Cleared when a folder is opened. */
   history: Record<string, History<ImageCropData>>;
   undo: (imagePath: string) => void;
@@ -63,6 +66,11 @@ export const useImageStore = create<ImageStore>()(
     notices: [],
     folderMessage: null,
     history: {},
+    saveState: 'idle',
+    setSaveState: (saveState) =>
+      set((state) => {
+        state.saveState = saveState;
+      }),
 
     undo: (imagePath) =>
       set((state) => {
@@ -109,6 +117,7 @@ export const useImageStore = create<ImageStore>()(
         state.images = images;
         state.folderGeneration += 1;
         state.history = {};
+        state.saveState = 'idle';
         state.currentImageIndex = images.length > 0 ? 0 : null;
       }),
 

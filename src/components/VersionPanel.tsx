@@ -5,7 +5,6 @@ import { v4 as uuidv4 } from 'uuid';
 import { fullCrop } from '../lib/crop';
 import { PRESETS, Preset, versionFromPreset, uniquePresetName } from '../lib/presets';
 import { validateName, validateJpegQuality, validateLongEdge, validateFormat, FieldResult } from '../lib/version-fields';
-import { Button } from '../components/ui/button';
 
 const VersionPanel: React.FC = () => {
   const { images, currentImageIndex, addCropVersion, setActiveVersion, deleteCropVersion, updateVersionFields } = useImageStore();
@@ -190,15 +189,31 @@ const VersionPanel: React.FC = () => {
               )}
             </ul>
 
-            <div className="flex flex-wrap gap-1.5 border-y border-line p-3">
-              <Button size="sm" onClick={handleAddVersion}>
-                Add version
-              </Button>
-              {PRESETS.map((preset) => (
-                <Button key={preset.name} size="sm" variant="outline" onClick={() => handleAddPreset(preset)}>
-                  {preset.name}
-                </Button>
-              ))}
+            <div className="space-y-1.5 border-y border-line p-3">
+              <select
+                aria-label="Add version"
+                className="h-8 w-full cursor-pointer border border-line bg-panel px-2 text-[13px] text-paper outline-none transition-colors hover:border-smoke focus:border-lime"
+                value=""
+                onChange={(e) => {
+                  const value = e.target.value;
+                  if (value === 'blank') handleAddVersion();
+                  else {
+                    const preset = PRESETS.find((p) => p.name === value);
+                    if (preset) handleAddPreset(preset);
+                  }
+                }}
+              >
+                <option value="" disabled>
+                  Add version...
+                </option>
+                <option value="blank">Blank, full image</option>
+                {PRESETS.map((preset) => (
+                  <option key={preset.name} value={preset.name}>
+                    {preset.name}, {preset.longEdge} px
+                  </option>
+                ))}
+              </select>
+              <p className="text-xs text-smoke">Each version exports as its own file.</p>
             </div>
           </>
         ) : (
@@ -208,7 +223,6 @@ const VersionPanel: React.FC = () => {
 
         {activeVersion && (
           <div className="space-y-4 p-3 portrait:min-h-0 portrait:overflow-y-auto">
-            <div className="text-xs text-smoke">Settings for {activeVersion.name}</div>
             <label className={labelClass}>
               Name
               <input
@@ -223,7 +237,7 @@ const VersionPanel: React.FC = () => {
             </label>
             <div className="grid grid-cols-2 gap-4">
               <label className={labelClass}>
-                Long edge (px)
+                Longest side (px)
                 <input
                   className={`${inputClass} tabular-nums`}
                   inputMode="numeric"
@@ -238,7 +252,9 @@ const VersionPanel: React.FC = () => {
               <label className={labelClass}>
                 JPEG quality
                 <input
-                  className={`${inputClass} tabular-nums`}
+                  disabled={activeVersion.export.format === 'png'}
+                  title={activeVersion.export.format === 'png' ? 'PNG is lossless, so quality does not apply' : undefined}
+                  className={`${inputClass} tabular-nums disabled:opacity-40`}
                   inputMode="numeric"
                   value={qualityText}
                   onChange={(e) => setQualityText(e.target.value)}
@@ -261,12 +277,6 @@ const VersionPanel: React.FC = () => {
                 <option value="jpeg">JPEG</option>
               </select>
             </label>
-            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 border-t border-line pt-3 text-xs">
-              <dt className="text-smoke">Offset</dt>
-              <dd className="text-right tabular-nums text-paper">
-                {activeVersion.crop.x}, {activeVersion.crop.y}
-              </dd>
-            </dl>
           </div>
         )}
       </div>

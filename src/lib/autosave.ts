@@ -4,17 +4,30 @@ export interface AutosaverOptions {
   delayMs: number;
   save: (path: string, data: ImageCropData) => Promise<void>;
   onError: (path: string, error: unknown) => void;
+  /** Called each time every scheduled save has finished without error. */
+  onIdle?: () => void;
 }
 
 /** Debounced per-image saver: the latest data for each image is written after `delayMs` of quiet. */
-export function createAutosaver({ delayMs, save, onError }: AutosaverOptions) {
+export function createAutosaver({ delayMs, save, onError, onIdle }: AutosaverOptions) {
   const pending = new Map<string, { data: ImageCropData; timer: ReturnType<typeof setTimeout> }>();
 
+  let inFlight = 0;
+  let failed = false;
+
   const run = async (path: string, data: ImageCropData) => {
+    inFlight++;
     try {
       await save(path, data);
     } catch (e) {
+      failed = true;
       onError(path, e);
+    } finally {
+      inFlight--;
+      if (pending.size === 0 && inFlight === 0) {
+        if (!failed) onIdle?.();
+        failed = false;
+      }
     }
   };
 

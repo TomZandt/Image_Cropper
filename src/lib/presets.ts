@@ -12,8 +12,12 @@ export interface Preset {
 }
 
 export const PRESETS: Preset[] = [
-  { name: "Instagram 1:1", aspect: "1:1", longEdge: 1080, jpegQuality: 90 },
-  { name: "YouTube 16:9", aspect: "16:9", longEdge: 1920, jpegQuality: 90 },
+  { name: "Square 1:1", aspect: "1:1", longEdge: 1080, jpegQuality: 90 },
+  { name: "Portrait 4:5", aspect: "4:5", longEdge: 1350, jpegQuality: 90 },
+  { name: "Story 9:16", aspect: "9:16", longEdge: 1920, jpegQuality: 90 },
+  { name: "Widescreen 16:9", aspect: "16:9", longEdge: 1920, jpegQuality: 90 },
+  { name: "Photo 3:2", aspect: "3:2", longEdge: 3000, jpegQuality: 90 },
+  { name: "Link card 1.91:1", aspect: "40:21", longEdge: 1200, jpegQuality: 90 },
 ];
 
 function ratioOf(aspect: string): number | null {
