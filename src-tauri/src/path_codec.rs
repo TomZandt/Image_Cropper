@@ -48,6 +48,7 @@ fn raw_from_hex(hex: &str) -> Result<PathBuf, String> {
     Ok(PathBuf::from(std::ffi::OsString::from_wide(&wide)))
 }
 
+#[allow(unknown_lints, clippy::manual_is_multiple_of)] // is_multiple_of needs a newer Rust than we support
 fn parse_hex(hex: &str, width: usize) -> Result<Vec<u32>, String> {
     if hex.len() % width != 0 || !hex.is_ascii() {
         return Err("Invalid encoded path".into());
@@ -61,9 +62,9 @@ fn parse_hex(hex: &str, width: usize) -> Result<Vec<u32>, String> {
 /// For `#[serde(with = "crate::path_codec::serde_path")]` on `PathBuf` fields.
 pub mod serde_path {
     use serde::{Deserialize, Deserializer, Serializer};
-    use std::path::PathBuf;
+    use std::path::{Path, PathBuf};
 
-    pub fn serialize<S: Serializer>(p: &PathBuf, s: S) -> Result<S::Ok, S::Error> {
+    pub fn serialize<S: Serializer>(p: &Path, s: S) -> Result<S::Ok, S::Error> {
         s.serialize_str(&super::encode(p))
     }
 
