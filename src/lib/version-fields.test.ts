@@ -13,7 +13,7 @@ test("an empty name is rejected with a message", () => {
 });
 
 test("names that cannot be a file or folder name are rejected", () => {
-  for (const bad of ["a:b", "a/b", "a\\b", "a*", "a?", 'a"', "a<", "a>", "a|", "..", "CON", "nul", "com1"]) {
+  for (const bad of ["a/b", "a\\b", "a*", "a?", 'a"', "a<", "a>", "a|", "..", "CON", "nul", "com1"]) {
     assert.equal(validateName(bad, []).ok, false, bad);
   }
 });
@@ -47,4 +47,8 @@ test("long edge rejects zero, huge, fractional and non-numeric input", () => {
   for (const bad of ["0", "16385", "-1", "10.5", "wide", ""]) {
     assert.equal(validateLongEdge(bad).ok, false, bad);
   }
+});
+
+test("a colon is allowed in a name because export replaces it in the folder name", () => {
+  assert.deepEqual(validateName("Instagram 1:1", []), { ok: true, value: "Instagram 1:1" });
 });
