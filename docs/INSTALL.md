@@ -9,8 +9,8 @@ the warning.
 | --- | --- | --- |
 | Windows | `*-setup.exe` (or `.msi` for managed PCs) | see Windows |
 | macOS | `*.dmg` (Apple Silicon `aarch64`, Intel `x64`) | see macOS |
-| Debian, Ubuntu, Mint | `*.deb` | `sudo apt install ./Image-Cropper_*.deb` |
-| Fedora, openSUSE | `*.rpm` | `sudo dnf install ./Image-Cropper-*.rpm` |
+| Debian, Ubuntu, Mint | `*.deb` | `sudo apt install ./Image.Cropper_*.deb` |
+| Fedora, openSUSE | `*.rpm` | `sudo dnf install ./Image.Cropper-*.rpm` |
 | Any Linux | `*.AppImage` | `chmod +x` it, then run it |
 | Arch, CachyOS, EndeavourOS, Manjaro | build from `packaging/arch/PKGBUILD` | see Arch |
 
@@ -41,8 +41,8 @@ and a menu entry. Uninstall with `sudo pacman -R image-cropper-git`.
 ## AppImage
 
 ```sh
-chmod +x Image-Cropper_*.AppImage
-./Image-Cropper_*.AppImage
+chmod +x Image.Cropper_*.AppImage
+./Image.Cropper_*.AppImage
 ```
 
 ## Check your download
