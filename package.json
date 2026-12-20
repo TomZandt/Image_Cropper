@@ -19,7 +19,6 @@
     "clsx": "^2.1.1",
     "framer-motion": "^12.23.24",
     "immer": "^10.2.0",
-    "kill-port": "^2.0.1",
     "konva": "^10.0.8",
     "lucide-react": "^0.548.0",
     "react": "^19.1.0",

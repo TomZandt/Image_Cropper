@@ -1,6 +1,7 @@
 // src-tauri/src/image_processing.rs
 use image::{io::Reader as ImageReader, DynamicImage, GenericImageView, ImageFormat};
-use std::path::{Path, PathBuf};
+use std::path::Path;
+use crate::sidecar::{Crop, ExportSettings};
 use anyhow::{Result, anyhow};
 use std::fs::File;
 use image::codecs::jpeg::JpegEncoder;
@@ -50,20 +51,16 @@ pub fn open_upright(path: &Path) -> Result<DynamicImage> {
     })
 }
 
-#[allow(clippy::too_many_arguments)] // TODO: take &Crop and &ExportSettings instead
 pub fn process_and_save_image(
-    source_path: &PathBuf,
-    output_path: &PathBuf,
-    x: u32,
-    y: u32,
-    width: u32,
-    height: u32,
-    long_edge: u32,
-    jpeg_quality: u8,
+    source_path: &Path,
+    output_path: &Path,
+    crop: &Crop,
+    export: &ExportSettings,
 ) -> Result<()> {
+    let ExportSettings { long_edge, jpeg_quality } = *export;
     let img = open_upright(source_path)?;
 
-    let cropped_img = img.crop_imm(x, y, width, height);
+    let cropped_img = img.crop_imm(crop.x, crop.y, crop.width, crop.height);
 
     let resized_img = resize_to_long_edge(cropped_img, long_edge);
 
@@ -135,7 +132,7 @@ mod tests {
         let src = test_support::write_oriented_jpeg(dir.path(), 6);
         // Upright image is 32x64: red on top, blue below. Crop the bottom half.
         let out = dir.path().join("out.png");
-        process_and_save_image(&src, &out, 0, 32, 32, 32, 0, 90).unwrap();
+        process_and_save_image(&src, &out, &Crop { x: 0, y: 32, width: 32, height: 32 }, &ExportSettings { long_edge: 0, jpeg_quality: 90 }).unwrap();
         let img = image::open(&out).unwrap();
         assert_eq!(img.dimensions(), (32, 32));
         let p = img.get_pixel(16, 16);

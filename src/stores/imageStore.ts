@@ -21,7 +21,15 @@ interface ImageStore {
   ) => void;
   setActiveVersion: (imagePath: string, versionId: string) => void;
   deleteCropVersion: (imagePath: string, versionId: string) => void;
+  setActiveCrop: (imagePath: string, crop: Crop, aspect?: string) => void;
+  setImageThumbnail: (imagePath: string, dataUrl: string, width: number, height: number) => void;
 }
+
+const findImage = (images: ImageFile[], path: string) => images.find((img) => img.path === path);
+
+/** The version currently selected for an image, if any. */
+export const getActiveVersion = (data: ImageCropData) =>
+  data.versions.find((v: CropVersion) => v.id === data.activeVersionId);
 
 export const useImageStore = create<ImageStore>()(
   immer((set) => ({
@@ -49,7 +57,7 @@ export const useImageStore = create<ImageStore>()(
 
     updateImageCropData: (imagePath, newCropData) =>
       set((state) => {
-        const image = state.images.find((img: ImageFile) => img.path === imagePath);
+        const image = findImage(state.images, imagePath);
         if (image) {
           image.data = newCropData;
         }
@@ -57,7 +65,7 @@ export const useImageStore = create<ImageStore>()(
 
     addCropVersion: (imagePath, version) =>
       set((state) => {
-        const image = state.images.find((img: ImageFile) => img.path === imagePath);
+        const image = findImage(state.images, imagePath);
         if (image) {
           image.data.versions.push(version);
           image.data.activeVersionId = version.id; // Set new version as active
@@ -66,7 +74,7 @@ export const useImageStore = create<ImageStore>()(
 
     updateCropVersion: (imagePath, versionId, newCrop, newExport) =>
       set((state) => {
-        const image = state.images.find((img: ImageFile) => img.path === imagePath);
+        const image = findImage(state.images, imagePath);
         if (image) {
           const version = image.data.versions.find((v: CropVersion) => v.id === versionId);
           if (version) {
@@ -88,7 +96,7 @@ export const useImageStore = create<ImageStore>()(
 
     setActiveVersion: (imagePath, versionId) =>
       set((state) => {
-        const image = state.images.find((img: ImageFile) => img.path === imagePath);
+        const image = findImage(state.images, imagePath);
         if (image) {
           image.data.activeVersionId = versionId;
         }
@@ -96,13 +104,33 @@ export const useImageStore = create<ImageStore>()(
 
     deleteCropVersion: (imagePath, versionId) =>
       set((state) => {
-        const image = state.images.find((img: ImageFile) => img.path === imagePath);
+        const image = findImage(state.images, imagePath);
         if (image) {
           image.data.versions = image.data.versions.filter((v: CropVersion) => v.id !== versionId);
           // If the deleted version was active, set the first remaining version as active, or null
           if (image.data.activeVersionId === versionId) {
             image.data.activeVersionId = image.data.versions.length > 0 ? image.data.versions[0].id : '';
           }
+        }
+      }),
+
+    setActiveCrop: (imagePath, crop, aspect) =>
+      set((state) => {
+        const image = findImage(state.images, imagePath);
+        const version = image && getActiveVersion(image.data);
+        if (version) {
+          version.crop = crop;
+          if (aspect !== undefined) version.aspect = aspect;
+        }
+      }),
+
+    setImageThumbnail: (imagePath, dataUrl, width, height) =>
+      set((state) => {
+        const image = findImage(state.images, imagePath);
+        if (image) {
+          image.thumbnail = dataUrl;
+          image.originalWidth = width;
+          image.originalHeight = height;
         }
       }),
   }))

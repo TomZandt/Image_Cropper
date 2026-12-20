@@ -122,14 +122,10 @@ fn export_one(
     }
     fs::create_dir_all(dir).map_err(|e| format!("Failed to create folder: {e}"))?;
     image_processing::process_and_save_image(
-        &image_path.to_path_buf(),
+        image_path,
         &dir.join(file_name),
-        version.crop.x,
-        version.crop.y,
-        version.crop.width,
-        version.crop.height,
-        version.export.long_edge,
-        version.export.jpeg_quality,
+        &version.crop,
+        &version.export,
     )
     .map_err(|e| e.to_string())
 }

@@ -10,7 +10,7 @@ import { invoke } from "@tauri-apps/api/core";
 import type { ThumbnailResult } from "./types";
 
 function App() {
-  const { images, currentImageIndex, updateImageCropData } = useImageStore();
+  const { images, currentImageIndex, updateImageCropData, setImageThumbnail } = useImageStore();
   const currentImage = currentImageIndex !== null ? images[currentImageIndex] : undefined;
 
   // Effect to load thumbnail for the current image
@@ -22,22 +22,14 @@ function App() {
             path: currentImage.path,
             maxDimension: 200, // Smaller dimension for thumbnail
           });
-          // Update the specific image's thumbnail in the store
-          useImageStore.setState((state) => {
-            const imageToUpdate = state.images.find((img) => img.path === currentImage.path);
-            if (imageToUpdate) {
-              imageToUpdate.thumbnail = thumb.dataUrl;
-              imageToUpdate.originalWidth = thumb.originalWidth;
-              imageToUpdate.originalHeight = thumb.originalHeight;
-            }
-          });
+          setImageThumbnail(currentImage.path, thumb.dataUrl, thumb.originalWidth, thumb.originalHeight);
         } catch (error) {
           console.error("Failed to load thumbnail as base64:", error);
         }
       }
     }
     loadThumbnail();
-  }, [currentImage]);
+  }, [currentImage, setImageThumbnail]);
 
   // A version with no crop yet starts as the full image, in source pixels
   useEffect(() => {

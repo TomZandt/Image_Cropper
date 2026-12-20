@@ -6,7 +6,7 @@ import React, { useRef, useEffect, useState } from 'react';
 import { Stage, Layer, Image, Rect, Transformer } from 'react-konva';
 import Konva from 'konva';
 import useImage from 'use-image';
-import { useImageStore } from '../stores/imageStore';
+import { useImageStore, getActiveVersion } from '../stores/imageStore';
 import { ImageFile } from '../types';
 import { applyAspect, ASPECT_PRESETS, aspectRatio, centeredView, clampToBounds, fitToContainer, sourceToView, viewToSource, zoomAt, ViewTransform } from '../lib/crop';
 import { Button } from './ui/button';
@@ -16,7 +16,7 @@ import GridToggles from './GridToggles';
 const MIN_SIZE = 5; // view pixels
 
 const ImageCanvas: React.FC = () => {
-  const { images, currentImageIndex, updateImageCropData } = useImageStore();
+  const { images, currentImageIndex, setActiveCrop } = useImageStore();
   const imageFile: ImageFile | undefined =
     currentImageIndex !== null ? images[currentImageIndex] : undefined;
 
@@ -62,7 +62,7 @@ const ImageCanvas: React.FC = () => {
     setTransform(zoomAt(t, pointer, Math.exp(-e.evt.deltaY * speed)));
   };
 
-  const activeVersion = imageFile?.data.versions.find((v) => v.id === imageFile.data.activeVersionId);
+  const activeVersion = imageFile && getActiveVersion(imageFile.data);
   const cropRect =
     source && activeVersion && view.width > 0 && activeVersion.crop.width > 0
       ? sourceToView(activeVersion.crop, view, source)
@@ -97,12 +97,7 @@ const ImageCanvas: React.FC = () => {
     // Bake the scale back into width/height so the node matches the store.
     node.setAttrs({ ...box, scaleX: 1, scaleY: 1 });
     const crop = viewToSource(box, view, source);
-    updateImageCropData(imageFile.path, {
-      ...imageFile.data,
-      versions: imageFile.data.versions.map((v) =>
-        v.id === activeVersion.id ? { ...v, crop, aspect: nextAspect } : v,
-      ),
-    });
+    setActiveCrop(imageFile.path, crop, nextAspect);
   };
 
   return (
