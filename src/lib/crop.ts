@@ -1,0 +1,66 @@
+// Pure Crop module: converts rectangles between view space (what is drawn on
+// screen) and source pixels (the original file's pixel grid). See GLOSSARY.md.
+import type { Crop } from "../types.ts";
+
+export interface Size {
+  width: number;
+  height: number;
+}
+export interface Rect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/**
+ * Rounding rule: the left/top and right/bottom edges are each rounded to the
+ * nearest source pixel, and width/height are the difference of the rounded
+ * edges. The result is clamped to the source, so it is always whole pixels
+ * inside the image.
+ */
+export function viewToSource(rect: Rect, view: Size, source: Size): Crop {
+  const sx = source.width / view.width;
+  const sy = source.height / view.height;
+  const left = clamp(Math.round(rect.x * sx), 0, source.width);
+  const top = clamp(Math.round(rect.y * sy), 0, source.height);
+  const right = clamp(Math.round((rect.x + rect.width) * sx), left, source.width);
+  const bottom = clamp(Math.round((rect.y + rect.height) * sy), top, source.height);
+  return { x: left, y: top, width: right - left, height: bottom - top };
+}
+
+/** Exact (unrounded) inverse of the scale used by viewToSource. */
+export function sourceToView(crop: Crop, view: Size, source: Size): Rect {
+  const sx = view.width / source.width;
+  const sy = view.height / source.height;
+  return { x: crop.x * sx, y: crop.y * sy, width: crop.width * sx, height: crop.height * sy };
+}
+
+/** Shrink a rect to fit in `bounds` (origin 0,0), then shift it inside. */
+export function clampToBounds(rect: Rect, bounds: Size): Rect {
+  const width = Math.min(rect.width, bounds.width);
+  const height = Math.min(rect.height, bounds.height);
+  return {
+    x: clamp(rect.x, 0, bounds.width - width),
+    y: clamp(rect.y, 0, bounds.height - height),
+    width,
+    height,
+  };
+}
+
+/**
+ * Force a rect to `ratio` (width / height), anchored at its top-left corner:
+ * keep the width, derive the height, and if that does not fit shrink both so
+ * it does.
+ */
+export function applyAspect(rect: Rect, ratio: number, bounds: Size): Rect {
+  const maxW = Math.max(0, bounds.width - rect.x);
+  const maxH = Math.max(0, bounds.height - rect.y);
+  let width = Math.min(rect.width, maxW, maxH * ratio);
+  let height = width / ratio;
+  return { x: rect.x, y: rect.y, width, height };
+}
+
+function clamp(v: number, lo: number, hi: number): number {
+  return Math.min(Math.max(v, lo), hi);
+}

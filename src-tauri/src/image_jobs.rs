@@ -42,17 +42,28 @@ fn list_images(path: &Path) -> Result<Vec<PathBuf>, String> {
     Ok(images)
 }
 
-/// Decode an image, shrink it with the shared resize routine and return a data URL.
+/// A thumbnail data URL plus the original image's size in source pixels.
+#[derive(Debug, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Thumbnail {
+    pub data_url: String,
+    pub original_width: u32,
+    pub original_height: u32,
+}
+
+/// Decode an image, shrink it with the shared resize routine and return a data
+/// URL together with the original dimensions.
 #[tauri::command]
-pub async fn get_image_base64(path: PathBuf, max_dimension: Option<u32>) -> Result<String, String> {
+pub async fn get_image_base64(path: PathBuf, max_dimension: Option<u32>) -> Result<Thumbnail, String> {
     run_blocking(move || thumbnail_data_url(&path, max_dimension)).await
 }
 
-fn thumbnail_data_url(path: &Path, max_dimension: Option<u32>) -> Result<String, String> {
+fn thumbnail_data_url(path: &Path, max_dimension: Option<u32>) -> Result<Thumbnail, String> {
     let mut img = ImageReader::open(path)
         .map_err(|e| format!("Failed to open image: {}", e))?
         .decode()
         .map_err(|e| format!("Failed to decode image: {}", e))?;
+    let (original_width, original_height) = (img.width(), img.height());
     if let Some(max) = max_dimension {
         img = resize_to_long_edge(img, max);
     }
@@ -65,11 +76,15 @@ fn thumbnail_data_url(path: &Path, max_dimension: Option<u32>) -> Result<String,
         ImageFormat::Jpeg => "jpeg",
         _ => "png",
     };
-    Ok(format!(
-        "data:image/{};base64,{}",
-        mime,
-        general_purpose::STANDARD.encode(buffer.into_inner())
-    ))
+    Ok(Thumbnail {
+        data_url: format!(
+            "data:image/{};base64,{}",
+            mime,
+            general_purpose::STANDARD.encode(buffer.into_inner())
+        ),
+        original_width,
+        original_height,
+    })
 }
 
 #[cfg(test)]
@@ -99,7 +114,7 @@ mod tests {
             assert_eq!(listed.len(), 1);
             assert!(!thumb.inner().is_finished(), "decode should still be running");
             let data = thumb.await.unwrap().unwrap();
-            assert!(data.starts_with("data:image/png;base64,"));
+            assert!(data.data_url.starts_with("data:image/png;base64,"));
         });
     }
 
@@ -113,8 +128,9 @@ mod tests {
     fn thumbnail_is_scaled_to_the_requested_long_edge() {
         let dir = tempfile::tempdir().unwrap();
         let big = write_large_png(dir.path());
-        let data = tauri::async_runtime::block_on(get_image_base64(big, Some(300))).unwrap();
-        let b64 = data.split(',').nth(1).unwrap();
+        let thumb = tauri::async_runtime::block_on(get_image_base64(big, Some(300))).unwrap();
+        assert_eq!((thumb.original_width, thumb.original_height), (6000, 4000));
+        let b64 = thumb.data_url.split(',').nth(1).unwrap();
         use base64::Engine as _;
         let bytes = base64::engine::general_purpose::STANDARD.decode(b64).unwrap();
         let img = image::load_from_memory(&bytes).unwrap();
