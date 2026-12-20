@@ -10,12 +10,14 @@ use std::fs;
 use rayon::prelude::*; // Import for parallel iterators
 
 #[command]
-pub async fn save_crop_data(path: PathBuf, data: ImageCropData) -> Result<(), String> {
+pub async fn save_crop_data(path: String, data: ImageCropData) -> Result<(), String> {
+    let path = crate::path_codec::decode(&path)?;
     run_blocking(move || crate::sidecar::save(&path, &data)).await
 }
 
 #[command]
-pub async fn load_crop_data(path: PathBuf) -> Result<LoadedCropData, String> {
+pub async fn load_crop_data(path: String) -> Result<LoadedCropData, String> {
+    let path = crate::path_codec::decode(&path)?;
     run_blocking(move || Ok(crate::sidecar::load(&path))).await
 }
 
@@ -77,10 +79,11 @@ fn safe_unique_names<'a>(names: impl Iterator<Item = &'a str>) -> Vec<String> {
 
 #[command]
 pub async fn export_versions(
-    image_path: PathBuf,
+    image_path: String,
     versions: Vec<CropVersion>,
     output_dir: PathBuf,
 ) -> Result<Vec<VersionResult>, String> {
+    let image_path = crate::path_codec::decode(&image_path)?;
     run_blocking(move || export_versions_sync(image_path, versions, output_dir)).await
 }
 
@@ -166,6 +169,7 @@ fn unique_file_name(name: &str, folder: &str, used: &mut HashSet<(String, String
 #[derive(Debug, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ImageExport {
+    #[serde(with = "crate::path_codec::serde_path")]
     pub path: PathBuf,
     pub versions: Vec<CropVersion>,
 }
@@ -191,7 +195,7 @@ fn export_all_sync(images: Vec<ImageExport>, output_dir: PathBuf) -> Result<Vec<
     Ok(images
         .into_iter()
         .map(|img| {
-            let shown = img.path.to_string_lossy().into_owned();
+            let shown = crate::path_codec::encode(&img.path);
             let results = match export_versions_tracked(img.path, img.versions.clone(), output_dir.clone(), &mut used) {
                 Ok(r) => r,
                 Err(e) => img

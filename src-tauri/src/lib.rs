@@ -2,6 +2,7 @@ mod commands;
 mod folder_scan;
 mod image_jobs;
 mod image_processing;
+mod path_codec;
 mod sidecar;
 
 use tauri_plugin_dialog::DialogExt;

@@ -39,7 +39,8 @@ pub struct Thumbnail {
 /// Decode an image, shrink it with the shared resize routine and return a data
 /// URL together with the original dimensions.
 #[tauri::command]
-pub async fn get_image_base64(path: PathBuf, max_dimension: Option<u32>) -> Result<Thumbnail, String> {
+pub async fn get_image_base64(path: String, max_dimension: Option<u32>) -> Result<Thumbnail, String> {
+    let path = crate::path_codec::decode(&path)?;
     run_blocking(move || thumbnail_data_url(&path, max_dimension)).await
 }
 
@@ -90,7 +91,7 @@ mod tests {
         let folder = dir.path().to_path_buf();
 
         tauri::async_runtime::block_on(async move {
-            let thumb = tauri::async_runtime::spawn(get_image_base64(big, Some(256)));
+            let thumb = tauri::async_runtime::spawn(get_image_base64(big.to_string_lossy().into_owned(), Some(256)));
             tokio_sleep().await;
             let listed = load_folder(folder).await.unwrap();
             assert_eq!(listed.images.len(), 1);
@@ -110,7 +111,7 @@ mod tests {
     fn thumbnail_is_scaled_to_the_requested_long_edge() {
         let dir = tempfile::tempdir().unwrap();
         let big = write_large_png(dir.path());
-        let thumb = tauri::async_runtime::block_on(get_image_base64(big, Some(300))).unwrap();
+        let thumb = tauri::async_runtime::block_on(get_image_base64(big.to_string_lossy().into_owned(), Some(300))).unwrap();
         assert_eq!((thumb.original_width, thumb.original_height), (6000, 4000));
         let b64 = thumb.data_url.split(',').nth(1).unwrap();
         use base64::Engine as _;
@@ -123,7 +124,7 @@ mod tests {
     fn rotated_photo_thumbnail_is_upright_with_upright_dimensions() {
         let dir = tempfile::tempdir().unwrap();
         let src = crate::image_processing::test_support::write_oriented_jpeg(dir.path(), 6);
-        let thumb = tauri::async_runtime::block_on(get_image_base64(src, None)).unwrap();
+        let thumb = tauri::async_runtime::block_on(get_image_base64(src.to_string_lossy().into_owned(), None)).unwrap();
         assert_eq!((thumb.original_width, thumb.original_height), (32, 64));
         let b64 = thumb.data_url.split(',').nth(1).unwrap();
         use base64::Engine as _;

@@ -8,7 +8,10 @@ use std::path::{Path, PathBuf};
 #[derive(Debug, Clone, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct ScannedImage {
+    /// Opaque to the front end; non-UTF-8 paths are encoded (see `path_codec`).
+    #[serde(with = "crate::path_codec::serde_path")]
     pub path: PathBuf,
+    /// Lossy display name.
     pub name: String,
     /// Crop data from the sidecar; empty `versions` means nothing was saved (or it was unusable).
     pub data: ImageCropData,
@@ -68,11 +71,6 @@ pub fn scan_folder(folder: &Path) -> Result<ScanResult, String> {
             });
         } else if lossy.starts_with('.') {
             result.skipped.push(SkippedEntry { name: lossy, reason: "hidden file".into() });
-        } else if os_name.to_str().is_none() {
-            result.skipped.push(SkippedEntry {
-                name: lossy,
-                reason: "file name is not valid UTF-8".into(),
-            });
         } else {
             let loaded = sidecar::load(&path);
             result.images.push(ScannedImage {
@@ -211,16 +209,23 @@ mod tests {
 
     #[cfg(target_os = "linux")]
     #[test]
-    fn non_utf8_name_does_not_stop_the_folder_and_is_reported() {
+    fn non_utf8_name_is_listed_with_a_lossy_name_and_stays_usable() {
         use std::ffi::OsStr;
         use std::os::unix::ffi::OsStrExt;
         let d = tempfile::tempdir().unwrap();
         touch(d.path(), "good.jpg");
         fs::write(d.path().join(OsStr::from_bytes(b"bad\xff.jpg")), b"x").unwrap();
         let r = scan_folder(d.path()).unwrap();
-        assert_eq!(names(&r), ["good.jpg"]);
-        assert_eq!(r.skipped.len(), 1);
-        assert!(r.skipped[0].reason.contains("UTF-8"));
+        assert_eq!(r.images.len(), 2);
+        assert!(r.skipped.is_empty());
+        let bad = r.images.iter().find(|i| i.name.starts_with("bad")).unwrap();
+        assert_eq!(bad.name, "bad\u{fffd}.jpg");
+        // the front end only sees a string; decoding it gives back the exact path
+        let wire = crate::path_codec::encode(&bad.path);
+        assert_eq!(crate::path_codec::decode(&wire).unwrap(), d.path().join(OsStr::from_bytes(b"bad\xff.jpg")));
+        assert!(crate::path_codec::decode(&wire).unwrap().is_file());
+        // and the sidecar can be written and read through it
+        sidecar::save(&bad.path, &ImageCropData::default()).unwrap();
     }
 
     #[test]
