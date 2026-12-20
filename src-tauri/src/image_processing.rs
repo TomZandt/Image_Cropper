@@ -56,24 +56,23 @@ pub fn process_and_save_image(
     output_path: &Path,
     crop: &Crop,
     export: &ExportSettings,
+    format: ImageFormat,
 ) -> Result<()> {
-    let ExportSettings { long_edge, jpeg_quality } = *export;
+    let ExportSettings { long_edge, jpeg_quality, .. } = *export;
     let img = open_upright(source_path)?;
 
     let cropped_img = img.crop_imm(crop.x, crop.y, crop.width, crop.height);
 
     let resized_img = resize_to_long_edge(cropped_img, long_edge);
 
-    let format = ImageFormat::from_path(output_path)
-        .unwrap_or(ImageFormat::Jpeg); // Default to JPEG if format cannot be determined from output path
-
     let file = File::create(output_path)?;
 
     match format {
         ImageFormat::Jpeg => {
             let mut encoder = JpegEncoder::new_with_quality(file, jpeg_quality);
-            let rgba_img = resized_img.to_rgba8();
-            encoder.encode(rgba_img.as_raw(), rgba_img.width(), rgba_img.height(), image::ColorType::Rgba8)?;
+            // JPEG has no alpha channel: drop it before encoding.
+            let rgb_img = resized_img.to_rgb8();
+            encoder.encode(rgb_img.as_raw(), rgb_img.width(), rgb_img.height(), image::ColorType::Rgb8)?;
         },
         ImageFormat::Png => {
             let encoder = PngEncoder::new(file);
@@ -132,7 +131,7 @@ mod tests {
         let src = test_support::write_oriented_jpeg(dir.path(), 6);
         // Upright image is 32x64: red on top, blue below. Crop the bottom half.
         let out = dir.path().join("out.png");
-        process_and_save_image(&src, &out, &Crop { x: 0, y: 32, width: 32, height: 32 }, &ExportSettings { long_edge: 0, jpeg_quality: 90 }).unwrap();
+        process_and_save_image(&src, &out, &Crop { x: 0, y: 32, width: 32, height: 32 }, &ExportSettings { long_edge: 0, jpeg_quality: 90, format: None }, ImageFormat::Png).unwrap();
         let img = image::open(&out).unwrap();
         assert_eq!(img.dimensions(), (32, 32));
         let p = img.get_pixel(16, 16);

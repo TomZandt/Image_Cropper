@@ -25,6 +25,16 @@ pub struct Crop {
 pub struct ExportSettings {
     pub long_edge: u32,
     pub jpeg_quality: u8,
+    /// Output file format. Absent means "same as the source image".
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub format: Option<OutputFormat>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum OutputFormat {
+    Jpeg,
+    Png,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

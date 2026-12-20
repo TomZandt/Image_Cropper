@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { stepIndex, keyToStep } from '../lib/navigation';
 import { invoke } from '@tauri-apps/api/core';
+import { downloadDir } from '@tauri-apps/api/path';
 import { useImageStore } from '../stores/imageStore';
-import { ImageFile, ImageCropData, ScanResult, VersionResult } from '../types';
+import { ImageFile, ImageCropData, ScanResult, VersionResult, ImageResult } from '../types';
 import { v4 as uuidv4 } from 'uuid';
 import { Button } from '../components/ui/button';
 
@@ -70,6 +71,28 @@ const Toolbar: React.FC = () => {
     }
   };
 
+  // Export All: every image, every version, into the OS Downloads folder.
+  const handleExportAll = async () => {
+    if (images.length === 0) return;
+    try {
+      const outputDir = await downloadDir();
+      const perImage: ImageResult[] = await invoke('export_all', {
+        images: images.map((i) => ({ path: i.path, versions: i.data.versions })),
+        outputDir,
+      });
+      setExportResults(
+        perImage.flatMap((img) =>
+          img.results.map((r) => ({ ...r, versionName: `${img.path.split(/[\\/]/).pop()} / ${r.versionName}` })),
+        ),
+      );
+    } catch (error) {
+      console.error('Error during export all:', error);
+      setExportResults([
+        { versionId: '', versionName: 'Export All', folder: '', ok: false, error: String(error) },
+      ]);
+    }
+  };
+
   const step = useCallback(
     (delta: 1 | -1) => {
       const next = stepIndex(currentImageIndex, images.length, delta);
@@ -109,6 +132,9 @@ const Toolbar: React.FC = () => {
         </Button>
         <Button onClick={handleExport} disabled={currentImageIndex === null}>
           Export
+        </Button>
+        <Button onClick={handleExportAll} disabled={images.length === 0}>
+          Export All
         </Button>
       </div>
       {exportResults.length > 0 && (
