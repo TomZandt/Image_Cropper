@@ -27,6 +27,12 @@ pub async fn load_folder(path: PathBuf) -> Result<ScanResult, String> {
     run_blocking(move || scan_folder(&path)).await
 }
 
+/// Whether a path is a folder. Used to tell a dropped folder from a dropped file.
+#[tauri::command]
+pub async fn is_folder(path: PathBuf) -> Result<bool, String> {
+    run_blocking(move || Ok(path.is_dir())).await
+}
+
 /// A thumbnail data URL plus the original image's size in source pixels.
 #[derive(Debug, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -82,6 +88,17 @@ mod tests {
             .save(&path)
             .unwrap();
         path
+    }
+
+    #[test]
+    fn is_folder_tells_a_folder_from_a_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = write_large_png(dir.path());
+        tauri::async_runtime::block_on(async {
+            assert!(is_folder(dir.path().to_path_buf()).await.unwrap());
+            assert!(!is_folder(file).await.unwrap());
+            assert!(!is_folder(dir.path().join("missing")).await.unwrap());
+        });
     }
 
     #[test]

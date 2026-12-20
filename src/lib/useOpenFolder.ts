@@ -6,14 +6,13 @@ import { useImageStore } from '../stores/imageStore';
 import { withDefaultVersion } from './autosave';
 import type { ImageFile, ScanResult } from '../types';
 
-export function useOpenFolder() {
+// Scan a folder by path and load it. Shared by the picker and drag and drop.
+export function useLoadFolder() {
   const { setImages, setSkippedEntries, addNotice, clearNotices, setFolderMessage } = useImageStore();
 
-  return useCallback(async () => {
+  return useCallback(async (folderPath: string) => {
     try {
-      const selectedPath: string | null = await invoke('select_folder');
-      if (!selectedPath) return;
-      const scan: ScanResult = await invoke('load_folder', { path: selectedPath });
+      const scan: ScanResult = await invoke('load_folder', { path: folderPath });
       setSkippedEntries(scan.skipped);
       const loadedImages: ImageFile[] = scan.images.map((img) => ({
         path: img.path,
@@ -31,4 +30,13 @@ export function useOpenFolder() {
       console.error('Error opening folder or reading images:', error);
     }
   }, [setImages, setSkippedEntries, addNotice, clearNotices, setFolderMessage]);
+}
+
+export function useOpenFolder() {
+  const loadFolder = useLoadFolder();
+
+  return useCallback(async () => {
+    const selectedPath: string | null = await invoke('select_folder');
+    if (selectedPath) await loadFolder(selectedPath);
+  }, [loadFolder]);
 }

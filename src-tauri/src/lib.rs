@@ -28,6 +28,7 @@ pub fn run() {
             select_folder,
             image_jobs::get_thumbnail,
             image_jobs::load_folder,
+            image_jobs::is_folder,
             commands::save_crop_data,
             commands::load_crop_data,
             commands::export_versions,

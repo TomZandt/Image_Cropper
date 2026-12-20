@@ -7,6 +7,7 @@ import ImageCanvas from "./components/ImageCanvas";
 import VersionPanel from "./components/VersionPanel";
 import { useImageStore } from "./stores/imageStore";
 import { invoke } from "@tauri-apps/api/core";
+import { useDropFolder } from "./lib/useDropFolder";
 import type { ThumbnailResult } from "./types";
 import { createAutosaver } from "./lib/autosave";
 import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -23,6 +24,7 @@ const autosaver = createAutosaver({
 });
 
 function App() {
+  const dragging = useDropFolder();
   const { images, currentImageIndex, updateImageCropData, setImageThumbnail, setImagePreview } = useImageStore();
   const currentImage = currentImageIndex !== null ? images[currentImageIndex] : undefined;
 
@@ -118,6 +120,14 @@ function App() {
   return (
     <div className="flex h-screen flex-col bg-panel text-paper">
       <Toolbar />
+      {dragging && (
+        <div
+          className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center border border-lime bg-stage/80"
+          role="status"
+        >
+          <p className="font-display text-4xl uppercase tracking-wide text-lime">Drop a folder to open it</p>
+        </div>
+      )}
       <div className="flex min-h-0 flex-1 portrait:flex-col">
         <ImageList />
         <ImageCanvas />
