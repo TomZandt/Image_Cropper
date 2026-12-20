@@ -37,12 +37,47 @@ pub enum OutputFormat {
     Png,
 }
 
+/// The shape a Crop version is locked to. On the wire and on disk it stays the
+/// plain string the front end uses ("Freeform", "16:9"), so old sidecars read
+/// unchanged; a string that is neither is kept as `Other` rather than lost.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(from = "String", into = "String")]
+pub enum Aspect {
+    Freeform,
+    Ratio { width: u32, height: u32 },
+    Other(String),
+}
+
+impl From<String> for Aspect {
+    fn from(s: String) -> Self {
+        if s == "Freeform" {
+            return Aspect::Freeform;
+        }
+        let ratio = s.split_once(':').and_then(|(w, h)| {
+            let (w, h) = (w.parse::<u32>().ok()?, h.parse::<u32>().ok()?);
+            // only the canonical spelling, so it writes back byte for byte
+            (format!("{w}:{h}") == s).then_some(Aspect::Ratio { width: w, height: h })
+        });
+        ratio.unwrap_or(Aspect::Other(s))
+    }
+}
+
+impl From<Aspect> for String {
+    fn from(a: Aspect) -> Self {
+        match a {
+            Aspect::Freeform => "Freeform".into(),
+            Aspect::Ratio { width, height } => format!("{width}:{height}"),
+            Aspect::Other(s) => s,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CropVersion {
     pub id: String,
     pub name: String,
-    pub aspect: String,
+    pub aspect: Aspect,
     pub crop: Crop,
     pub export: ExportSettings,
 }
@@ -73,6 +108,7 @@ impl SidecarFile {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LoadedCropData {
+    /// Crop data from the sidecar; empty `versions` means nothing was saved (or it was unusable).
     pub data: ImageCropData,
     pub warning: Option<String>,
 }
@@ -161,6 +197,20 @@ mod tests {
         let value: serde_json::Value = serde_json::to_value(SidecarFile::new(sample())).unwrap();
         let expected: serde_json::Value = serde_json::from_str(FIXTURE).unwrap();
         assert_eq!(value, expected);
+    }
+
+    #[test]
+    fn aspect_keeps_its_wire_string_for_every_kind_of_value() {
+        for (wire, want) in [
+            ("Freeform", Aspect::Freeform),
+            ("16:9", Aspect::Ratio { width: 16, height: 9 }),
+            ("weird", Aspect::Other("weird".into())),
+            ("016:9", Aspect::Other("016:9".into())),
+        ] {
+            let parsed: Aspect = serde_json::from_str(&format!("\"{wire}\"")).unwrap();
+            assert_eq!(parsed, want);
+            assert_eq!(serde_json::to_string(&parsed).unwrap(), format!("\"{wire}\""));
+        }
     }
 
     #[test]

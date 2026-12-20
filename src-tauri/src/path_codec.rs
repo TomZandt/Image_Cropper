@@ -48,9 +48,8 @@ fn raw_from_hex(hex: &str) -> Result<PathBuf, String> {
     Ok(PathBuf::from(std::ffi::OsString::from_wide(&wide)))
 }
 
-#[allow(unknown_lints, clippy::manual_is_multiple_of)] // is_multiple_of needs a newer Rust than we support
 fn parse_hex(hex: &str, width: usize) -> Result<Vec<u32>, String> {
-    if hex.len() % width != 0 || !hex.is_ascii() {
+    if !hex.len().is_multiple_of(width) || !hex.is_ascii() {
         return Err("Invalid encoded path".into());
     }
     (0..hex.len())

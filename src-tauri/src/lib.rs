@@ -27,7 +27,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init()) // Initialize the dialog plugin
         .invoke_handler(tauri::generate_handler![
             select_folder,
-            image_jobs::get_image_base64,
+            image_jobs::get_thumbnail,
             image_jobs::load_folder,
             commands::save_crop_data,
             commands::load_crop_data,

@@ -39,7 +39,7 @@ pub struct Thumbnail {
 /// Decode an image, shrink it with the shared resize routine and return a data
 /// URL together with the original dimensions.
 #[tauri::command]
-pub async fn get_image_base64(path: String, max_dimension: Option<u32>) -> Result<Thumbnail, String> {
+pub async fn get_thumbnail(path: String, max_dimension: Option<u32>) -> Result<Thumbnail, String> {
     let path = crate::path_codec::decode(&path)?;
     run_blocking(move || thumbnail_data_url(&path, max_dimension)).await
 }
@@ -91,8 +91,8 @@ mod tests {
         let folder = dir.path().to_path_buf();
 
         tauri::async_runtime::block_on(async move {
-            let thumb = tauri::async_runtime::spawn(get_image_base64(big.to_string_lossy().into_owned(), Some(256)));
-            tokio_sleep().await;
+            let thumb = tauri::async_runtime::spawn(get_thumbnail(big.to_string_lossy().into_owned(), Some(256)));
+            let_decode_start().await;
             let listed = load_folder(folder).await.unwrap();
             assert_eq!(listed.images.len(), 1);
             assert!(!thumb.inner().is_finished(), "decode should still be running");
@@ -101,7 +101,45 @@ mod tests {
         });
     }
 
-    async fn tokio_sleep() {
+    #[test]
+    fn listing_and_thumbnails_complete_while_an_export_is_running() {
+        use crate::commands::{export_all, ImageExport};
+        use crate::sidecar::{Aspect, Crop, CropVersion, ExportSettings};
+
+        let dir = tempfile::tempdir().unwrap();
+        let big = write_large_png(dir.path());
+        let small = dir.path().join("small.png");
+        image::RgbImage::from_pixel(40, 40, image::Rgb([1, 2, 3])).save(&small).unwrap();
+        let folder = dir.path().to_path_buf();
+        let out = dir.path().join("out");
+        // many versions of a 24 MP image keep the export busy for a good while
+        let versions = (0..6)
+            .map(|i| CropVersion {
+                id: format!("v{i}"),
+                name: format!("V{i}"),
+                aspect: Aspect::Freeform,
+                crop: Crop { x: 0, y: 0, width: 6000, height: 4000 },
+                export: ExportSettings { long_edge: 0, jpeg_quality: 90, format: None },
+            })
+            .collect();
+
+        tauri::async_runtime::block_on(async move {
+            let export = tauri::async_runtime::spawn(export_all(
+                vec![ImageExport { path: big, versions }],
+                out,
+            ));
+            let_decode_start().await;
+            let listed = load_folder(folder).await.unwrap();
+            assert_eq!(listed.images.len(), 2);
+            let thumb = get_thumbnail(small.to_string_lossy().into_owned(), Some(20)).await.unwrap();
+            assert_eq!((thumb.original_width, thumb.original_height), (40, 40));
+            assert!(!export.inner().is_finished(), "export should still be running");
+            let results = export.await.unwrap().unwrap();
+            assert!(results[0].results.iter().all(|r| r.ok));
+        });
+    }
+
+    async fn let_decode_start() {
         spawn_blocking(|| std::thread::sleep(Duration::from_millis(20)))
             .await
             .unwrap();
@@ -111,7 +149,7 @@ mod tests {
     fn thumbnail_is_scaled_to_the_requested_long_edge() {
         let dir = tempfile::tempdir().unwrap();
         let big = write_large_png(dir.path());
-        let thumb = tauri::async_runtime::block_on(get_image_base64(big.to_string_lossy().into_owned(), Some(300))).unwrap();
+        let thumb = tauri::async_runtime::block_on(get_thumbnail(big.to_string_lossy().into_owned(), Some(300))).unwrap();
         assert_eq!((thumb.original_width, thumb.original_height), (6000, 4000));
         let b64 = thumb.data_url.split(',').nth(1).unwrap();
         use base64::Engine as _;
@@ -124,7 +162,7 @@ mod tests {
     fn rotated_photo_thumbnail_is_upright_with_upright_dimensions() {
         let dir = tempfile::tempdir().unwrap();
         let src = crate::image_processing::test_support::write_oriented_jpeg(dir.path(), 6);
-        let thumb = tauri::async_runtime::block_on(get_image_base64(src.to_string_lossy().into_owned(), None)).unwrap();
+        let thumb = tauri::async_runtime::block_on(get_thumbnail(src.to_string_lossy().into_owned(), None)).unwrap();
         assert_eq!((thumb.original_width, thumb.original_height), (32, 64));
         let b64 = thumb.data_url.split(',').nth(1).unwrap();
         use base64::Engine as _;

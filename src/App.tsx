@@ -66,7 +66,7 @@ function App() {
     async function loadThumbnail() {
       if (currentImage && !currentImage.thumbnail) {
         try {
-          const thumb = await invoke<ThumbnailResult>("get_image_base64", {
+          const thumb = await invoke<ThumbnailResult>("get_thumbnail", {
             path: currentImage.path,
             maxDimension: 200, // Smaller dimension for thumbnail
           });

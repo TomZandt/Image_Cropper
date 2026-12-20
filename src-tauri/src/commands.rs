@@ -83,30 +83,48 @@ pub async fn export_versions(
     versions: Vec<CropVersion>,
     output_dir: PathBuf,
 ) -> Result<Vec<VersionResult>, String> {
-    let image_path = crate::path_codec::decode(&image_path)?;
-    run_blocking(move || export_versions_sync(image_path, versions, output_dir)).await
+    let image = ImageExport { path: crate::path_codec::decode(&image_path)?, versions };
+    run_blocking(move || export_versions_sync(image, output_dir)).await
 }
 
-fn export_versions_sync(
-    image_path: PathBuf,
-    versions: Vec<CropVersion>,
-    output_dir: PathBuf,
-) -> Result<Vec<VersionResult>, String> {
-    export_versions_tracked(image_path, versions, output_dir, &mut HashSet::new())
+fn export_versions_sync(image: ImageExport, output_dir: PathBuf) -> Result<Vec<VersionResult>, String> {
+    export_versions_tracked(image, &output_dir, &mut HashSet::new())
+}
+
+fn create_output_dir(output_dir: &std::path::Path) -> Result<(), String> {
+    fs::create_dir_all(output_dir)
+        .map_err(|e| format!("Failed to create output directory {:?}: {}", output_dir, e))
+}
+
+impl VersionResult {
+    fn new(version: &CropVersion, folder: String, path: String, outcome: Result<(), String>) -> Self {
+        VersionResult {
+            version_id: version.id.clone(),
+            version_name: version.name.clone(),
+            folder,
+            path,
+            ok: outcome.is_ok(),
+            error: outcome.err(),
+        }
+    }
+
+    /// A result for a version that never got as far as writing a file.
+    fn failed(version: &CropVersion, error: &str) -> Self {
+        Self::new(version, String::new(), String::new(), Err(error.to_string()))
+    }
 }
 
 /// Export one image's versions. `used` holds the lower-cased
 /// (folder, file name) pairs already written in this batch, so files from
 /// different images that would land on the same path get a numeric suffix.
 fn export_versions_tracked(
-    image_path: PathBuf,
-    versions: Vec<CropVersion>,
-    output_dir: PathBuf,
+    image: ImageExport,
+    output_dir: &std::path::Path,
     used: &mut HashSet<(String, String)>,
 ) -> Result<Vec<VersionResult>, String> {
-    fs::create_dir_all(&output_dir)
-        .map_err(|e| format!("Failed to create output directory {:?}: {}", output_dir, e))?;
+    create_output_dir(output_dir)?;
 
+    let ImageExport { path: image_path, versions } = image;
     let file_name = image_path
         .file_name()
         .ok_or_else(|| "Invalid image path".to_string())?
@@ -128,24 +146,14 @@ fn export_versions_tracked(
 
     Ok(planned
         .into_par_iter()
-        .map(|(version, folder, named)| {
-            let (path, outcome) = match named {
-                Ok((name, format)) => {
-                    let dir = output_dir.join(&folder);
-                    let target = dir.join(&name);
-                    let r = export_one(&image_path, &dir, &target, version, format);
-                    (target.to_string_lossy().into_owned(), r)
-                }
-                Err(e) => (String::new(), Err(e)),
-            };
-            VersionResult {
-                version_id: version.id.clone(),
-                version_name: version.name.clone(),
-                folder,
-                path,
-                ok: outcome.is_ok(),
-                error: outcome.err(),
+        .map(|(version, folder, named)| match named {
+            Ok((name, format)) => {
+                let dir = output_dir.join(&folder);
+                let target = dir.join(&name);
+                let outcome = write_version_file(&image_path, &dir, &target, version, format);
+                VersionResult::new(version, folder, target.to_string_lossy().into_owned(), outcome)
             }
+            Err(e) => VersionResult::new(version, folder, String::new(), Err(e)),
         })
         .collect())
 }
@@ -177,7 +185,8 @@ pub struct ImageExport {
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ImageResult {
-    pub path: String,
+    #[serde(with = "crate::path_codec::serde_path")]
+    pub path: PathBuf,
     pub results: Vec<VersionResult>,
 }
 
@@ -189,29 +198,17 @@ pub async fn export_all(images: Vec<ImageExport>, output_dir: PathBuf) -> Result
 }
 
 fn export_all_sync(images: Vec<ImageExport>, output_dir: PathBuf) -> Result<Vec<ImageResult>, String> {
-    fs::create_dir_all(&output_dir)
-        .map_err(|e| format!("Failed to create output directory {:?}: {}", output_dir, e))?;
+    create_output_dir(&output_dir)?;
     let mut used = HashSet::new();
     Ok(images
         .into_iter()
-        .map(|img| {
-            let shown = crate::path_codec::encode(&img.path);
-            let results = match export_versions_tracked(img.path, img.versions.clone(), output_dir.clone(), &mut used) {
-                Ok(r) => r,
-                Err(e) => img
-                    .versions
-                    .iter()
-                    .map(|v| VersionResult {
-                        version_id: v.id.clone(),
-                        version_name: v.name.clone(),
-                        folder: String::new(),
-                        path: String::new(),
-                        ok: false,
-                        error: Some(e.clone()),
-                    })
-                    .collect(),
-            };
-            ImageResult { path: shown, results }
+        .map(|image| {
+            let path = image.path.clone();
+            let versions = image.versions.clone();
+            let results = export_versions_tracked(image, &output_dir, &mut used).unwrap_or_else(|e| {
+                versions.iter().map(|v| VersionResult::failed(v, &e)).collect()
+            });
+            ImageResult { path, results }
         })
         .collect())
 }
@@ -240,7 +237,7 @@ fn output_name_and_format(
     Ok((name, format))
 }
 
-fn export_one(
+fn write_version_file(
     image_path: &std::path::Path,
     dir: &std::path::Path,
     target: &std::path::Path,
@@ -251,8 +248,8 @@ fn export_one(
         return Err("Crop is empty".to_string());
     }
     fs::create_dir_all(dir).map_err(|e| format!("Failed to create folder: {e}"))?;
-    image_processing::process_and_save_image(image_path, target, &version.crop, &version.export, format)
-        .map_err(|e| e.to_string())
+    let job = image_processing::RenderJob { crop: &version.crop, export: &version.export, format };
+    image_processing::process_and_save_image(image_path, target, &job).map_err(|e| e.to_string())
 }
 
 #[cfg(test)]
@@ -260,28 +257,39 @@ mod export_tests {
     use super::*;
     use crate::sidecar::{Crop, ExportSettings};
 
-    fn version(name: &str, width: u32) -> CropVersion {
-        CropVersion {
-            id: name.to_string(),
-            name: name.to_string(),
-            aspect: "Freeform".into(),
-            crop: Crop { x: 0, y: 0, width, height: 10 },
-            export: ExportSettings { long_edge: 20, jpeg_quality: 90, format: None },
+    fn quadrant_png(dir: &std::path::Path, name: &str, alpha: bool) -> PathBuf {
+        // 40x40: red top-left, green top-right, blue bottom-left, white bottom-right
+        let p = dir.join(name);
+        let mut img = image::RgbaImage::new(40, 40);
+        for (x, y, px) in img.enumerate_pixels_mut() {
+            let a = if alpha && x == 0 { 0 } else { 255 };
+            *px = match (x < 20, y < 20) {
+                (true, true) => image::Rgba([255, 0, 0, a]),
+                (false, true) => image::Rgba([0, 255, 0, a]),
+                (true, false) => image::Rgba([0, 0, 255, a]),
+                (false, false) => image::Rgba([255, 255, 255, a]),
+            };
         }
+        img.save(&p).unwrap();
+        p
     }
 
-    fn source(dir: &std::path::Path) -> PathBuf {
-        let p = dir.join("photo.png");
-        image::RgbImage::from_pixel(40, 40, image::Rgb([1, 2, 3])).save(&p).unwrap();
-        p
+    fn crop_version(name: &str, x: u32, y: u32, format: Option<OutputFormat>) -> CropVersion {
+        CropVersion {
+            id: name.into(),
+            name: name.into(),
+            aspect: crate::sidecar::Aspect::Freeform,
+            crop: Crop { x, y, width: 10, height: 10 },
+            export: ExportSettings { long_edge: 0, jpeg_quality: 95, format },
+        }
     }
 
     fn export(names: &[&str]) -> (tempfile::TempDir, PathBuf, Vec<VersionResult>) {
         let dir = tempfile::tempdir().unwrap();
-        let src = source(dir.path());
+        let src = quadrant_png(dir.path(), "photo.png", false);
         let out = dir.path().join("out");
-        let versions = names.iter().map(|n| version(n, 10)).collect();
-        let res = export_versions_sync(src, versions, out.clone()).unwrap();
+        let versions = names.iter().map(|n| crop_version(n, 0, 0, None)).collect();
+        let res = export_versions_sync(ImageExport { path: src, versions }, out.clone()).unwrap();
         (dir, out, res)
     }
 
@@ -323,41 +331,18 @@ mod export_tests {
     #[test]
     fn one_failing_version_does_not_stop_the_others() {
         let dir = tempfile::tempdir().unwrap();
-        let src = source(dir.path());
+        let src = quadrant_png(dir.path(), "photo.png", false);
         let out = dir.path().join("out");
-        let versions = vec![version("Good", 10), version("Bad", 0), version("Also good", 10)];
-        let res = export_versions_sync(src, versions, out.clone()).unwrap();
+        let empty_crop = CropVersion {
+            crop: Crop { x: 0, y: 0, width: 0, height: 10 },
+            ..crop_version("Bad", 0, 0, None)
+        };
+        let versions = vec![crop_version("Good", 0, 0, None), empty_crop, crop_version("Also good", 0, 0, None)];
+        let res = export_versions_sync(ImageExport { path: src, versions }, out.clone()).unwrap();
         assert_eq!(res.len(), 3);
         assert!(res[0].ok && !res[1].ok && res[2].ok);
         assert!(res[1].error.is_some());
         assert!(out.join("Also good").join("photo.png").is_file());
-    }
-
-    fn quadrant_png(dir: &std::path::Path, name: &str, alpha: bool) -> PathBuf {
-        // 40x40: red top-left, green top-right, blue bottom-left, white bottom-right
-        let p = dir.join(name);
-        let mut img = image::RgbaImage::new(40, 40);
-        for (x, y, px) in img.enumerate_pixels_mut() {
-            let a = if alpha && x == 0 { 0 } else { 255 };
-            *px = match (x < 20, y < 20) {
-                (true, true) => image::Rgba([255, 0, 0, a]),
-                (false, true) => image::Rgba([0, 255, 0, a]),
-                (true, false) => image::Rgba([0, 0, 255, a]),
-                (false, false) => image::Rgba([255, 255, 255, a]),
-            };
-        }
-        img.save(&p).unwrap();
-        p
-    }
-
-    fn crop_version(name: &str, x: u32, y: u32, format: Option<OutputFormat>) -> CropVersion {
-        CropVersion {
-            id: name.into(),
-            name: name.into(),
-            aspect: "Freeform".into(),
-            crop: Crop { x, y, width: 10, height: 10 },
-            export: ExportSettings { long_edge: 0, jpeg_quality: 95, format },
-        }
     }
 
     #[test]
@@ -366,7 +351,7 @@ mod export_tests {
         let src = quadrant_png(dir.path(), "q.png", false);
         let out = dir.path().join("out");
         let versions = vec![crop_version("TR", 25, 2, None), crop_version("BL", 3, 30, None)];
-        let res = export_versions_sync(src, versions, out.clone()).unwrap();
+        let res = export_versions_sync(ImageExport { path: src, versions }, out.clone()).unwrap();
         assert!(res.iter().all(|r| r.ok), "{res:?}");
         let tr = image::open(out.join("TR").join("q.png")).unwrap().to_rgba8();
         assert_eq!((tr.width(), tr.height()), (10, 10));
@@ -380,11 +365,7 @@ mod export_tests {
         let dir = tempfile::tempdir().unwrap();
         let src = quadrant_png(dir.path(), "a.png", true);
         let out = dir.path().join("out");
-        let res = export_versions_sync(
-            src,
-            vec![crop_version("J", 25, 2, Some(OutputFormat::Jpeg))],
-            out.clone(),
-        )
+        let res = export_versions_sync(ImageExport { path: src, versions: vec![crop_version("J", 25, 2, Some(OutputFormat::Jpeg))] }, out.clone())
         .unwrap();
         assert!(res[0].ok, "{res:?}");
         let f = out.join("J").join("a.jpg");
@@ -398,11 +379,7 @@ mod export_tests {
         let src = dir.path().join("p.jpg");
         image::RgbImage::from_pixel(40, 40, image::Rgb([9, 9, 9])).save(&src).unwrap();
         let out = dir.path().join("out");
-        let res = export_versions_sync(
-            src,
-            vec![crop_version("P", 0, 0, Some(OutputFormat::Png))],
-            out.clone(),
-        )
+        let res = export_versions_sync(ImageExport { path: src, versions: vec![crop_version("P", 0, 0, Some(OutputFormat::Png))] }, out.clone())
         .unwrap();
         assert!(res[0].ok, "{res:?}");
         assert!(out.join("P").join("p.png").is_file());

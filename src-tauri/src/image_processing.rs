@@ -51,14 +51,17 @@ pub fn open_upright(path: &Path) -> Result<DynamicImage> {
     })
 }
 
-pub fn process_and_save_image(
-    source_path: &Path,
-    output_path: &Path,
-    crop: &Crop,
-    export: &ExportSettings,
-    format: ImageFormat,
-) -> Result<()> {
-    let ExportSettings { long_edge, jpeg_quality, .. } = *export;
+/// Everything that decides what one exported file looks like.
+pub struct RenderJob<'a> {
+    pub crop: &'a Crop,
+    pub export: &'a ExportSettings,
+    pub format: ImageFormat,
+}
+
+pub fn process_and_save_image(source_path: &Path, output_path: &Path, job: &RenderJob) -> Result<()> {
+    let RenderJob { crop, format, export } = job;
+    let format = *format;
+    let ExportSettings { long_edge, jpeg_quality, .. } = **export;
     let img = open_upright(source_path)?;
 
     let cropped_img = img.crop_imm(crop.x, crop.y, crop.width, crop.height);
@@ -131,7 +134,15 @@ mod tests {
         let src = test_support::write_oriented_jpeg(dir.path(), 6);
         // Upright image is 32x64: red on top, blue below. Crop the bottom half.
         let out = dir.path().join("out.png");
-        process_and_save_image(&src, &out, &Crop { x: 0, y: 32, width: 32, height: 32 }, &ExportSettings { long_edge: 0, jpeg_quality: 90, format: None }, ImageFormat::Png).unwrap();
+        process_and_save_image(
+            &src,
+            &out,
+            &RenderJob {
+                crop: &Crop { x: 0, y: 32, width: 32, height: 32 },
+                export: &ExportSettings { long_edge: 0, jpeg_quality: 90, format: None },
+                format: ImageFormat::Png,
+            },
+        ).unwrap();
         let img = image::open(&out).unwrap();
         assert_eq!(img.dimensions(), (32, 32));
         let p = img.get_pixel(16, 16);
