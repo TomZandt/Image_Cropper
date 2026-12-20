@@ -1,7 +1,7 @@
 //! Folder scan: a stable, filtered, sorted image listing that is identical on
 //! Linux, macOS and Windows. Per-entry problems are reported, never fatal.
 
-use crate::sidecar::{self, ImageCropData};
+use crate::sidecar::{self, LoadedCropData};
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 
@@ -13,10 +13,10 @@ pub struct ScannedImage {
     pub path: PathBuf,
     /// Lossy display name.
     pub name: String,
-    /// Crop data from the sidecar; empty `versions` means nothing was saved (or it was unusable).
-    pub data: ImageCropData,
-    /// Set when a sidecar existed but was ignored (damaged or unknown version).
-    pub warning: Option<String>,
+    /// The sidecar's crop data and any warning; flattened so the wire shape is
+    /// `{ path, name, data, warning }`.
+    #[serde(flatten)]
+    pub loaded: LoadedCropData,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
@@ -73,12 +73,7 @@ pub fn scan_folder(folder: &Path) -> Result<ScanResult, String> {
             result.skipped.push(SkippedEntry { name: lossy, reason: "hidden file".into() });
         } else {
             let loaded = sidecar::load(&path);
-            result.images.push(ScannedImage {
-                path,
-                name: lossy,
-                data: loaded.data,
-                warning: loaded.warning,
-            });
+            result.images.push(ScannedImage { path, name: lossy, loaded });
         }
     }
 
@@ -225,7 +220,7 @@ mod tests {
         assert_eq!(crate::path_codec::decode(&wire).unwrap(), d.path().join(OsStr::from_bytes(b"bad\xff.jpg")));
         assert!(crate::path_codec::decode(&wire).unwrap().is_file());
         // and the sidecar can be written and read through it
-        sidecar::save(&bad.path, &ImageCropData::default()).unwrap();
+        sidecar::save(&bad.path, &sidecar::ImageCropData::default()).unwrap();
     }
 
     #[test]
@@ -233,11 +228,11 @@ mod tests {
         let d = tempfile::tempdir().unwrap();
         touch(d.path(), "a.jpg");
         touch(d.path(), "b.jpg");
-        let data = ImageCropData {
+        let data = sidecar::ImageCropData {
             versions: vec![sidecar::CropVersion {
                 id: "v1".into(),
                 name: "Hero".into(),
-                aspect: "16:9".into(),
+                aspect: sidecar::Aspect::Ratio { width: 16, height: 9 },
                 crop: sidecar::Crop { x: 1, y: 2, width: 3, height: 4 },
                 export: sidecar::ExportSettings { long_edge: 800, jpeg_quality: 80, format: None },
             }],
@@ -246,10 +241,10 @@ mod tests {
         sidecar::save(&d.path().join("a.jpg"), &data).unwrap();
         fs::write(d.path().join("b.jpg.crop.json"), "not json").unwrap();
         let r = scan_folder(d.path()).unwrap();
-        assert_eq!(r.images[0].data, data);
-        assert!(r.images[0].warning.is_none());
-        assert!(r.images[1].data.versions.is_empty());
-        assert!(r.images[1].warning.is_some());
+        assert_eq!(r.images[0].loaded.data, data);
+        assert!(r.images[0].loaded.warning.is_none());
+        assert!(r.images[1].loaded.data.versions.is_empty());
+        assert!(r.images[1].loaded.warning.is_some());
         // sidecars are not listed as images
         assert_eq!(r.images.len(), 2);
     }
