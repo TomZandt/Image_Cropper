@@ -32,6 +32,17 @@ Built with **React (frontend)** for speed of development and **Rust (backend)** 
 
 ## ⚡ Build & Run
 
+### Prerequisites
+
+Node.js (LTS) and a stable [Rust toolchain](https://rustup.rs), plus per OS:
+
+- **Linux:** `webkit2gtk-4.1`, `libappindicator`, `librsvg`, `patchelf`
+  (Debian/Ubuntu: `sudo apt install libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf`;
+  Arch: `sudo pacman -S webkit2gtk-4.1 libappindicator-gtk3 librsvg patchelf`)
+- **macOS:** Xcode Command Line Tools (`xcode-select --install`)
+- **Windows:** Microsoft C++ Build Tools (MSVC) and WebView2 (preinstalled on Windows 11)
+
+
 First, install the dependencies:
 ```bash
 npm install
