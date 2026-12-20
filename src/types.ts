@@ -58,6 +58,8 @@ export interface VersionResult {
   versionId: string;
   versionName: string;
   folder: string;
+  /** Full path of the file written; empty when nothing was written. */
+  path: string;
   ok: boolean;
   error: string | null;
 }

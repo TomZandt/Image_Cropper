@@ -5,7 +5,7 @@ import { CropVersion, Crop, ExportSettings } from '../types';
 import { v4 as uuidv4 } from 'uuid'; // For generating unique IDs
 import { fullCrop } from '../lib/crop';
 import { PRESETS, Preset, versionFromPreset, uniquePresetName } from '../lib/presets';
-import { validateName, validateJpegQuality, validateLongEdge, FieldResult } from '../lib/version-fields';
+import { validateName, validateJpegQuality, validateLongEdge, validateFormat, FieldResult } from '../lib/version-fields';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 import { Button } from '../components/ui/button';
 
@@ -106,6 +106,13 @@ const VersionPanel: React.FC = () => {
     commit('edge', validateLongEdge(edgeText), (longEdge) =>
       updateVersionFields(currentImage!.path, activeVersion!.id, { longEdge })
     );
+
+  const commitFormat = (value: string) => {
+    const result = validateFormat(value);
+    if (result.ok && currentImage && activeVersion) {
+      updateVersionFields(currentImage.path, activeVersion.id, { format: result.value ?? null });
+    }
+  };
 
   const onEnter = (fn: () => void) => (e: React.KeyboardEvent) => {
     if (e.key === 'Enter') fn();
@@ -216,6 +223,18 @@ const VersionPanel: React.FC = () => {
                 aria-invalid={!!errors.quality}
               />
               {errors.quality && <span role="alert" className="text-xs text-destructive">{errors.quality}</span>}
+            </label>
+            <label className="block text-sm mt-2">
+              Format
+              <select
+                className={inputClass}
+                value={activeVersion.export.format ?? 'same'}
+                onChange={(e) => commitFormat(e.target.value)}
+              >
+                <option value="same">Same as source</option>
+                <option value="png">PNG</option>
+                <option value="jpeg">JPEG</option>
+              </select>
             </label>
             {/* More detailed controls for editing crop and export settings would go here */}
           </div>

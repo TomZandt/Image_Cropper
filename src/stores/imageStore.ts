@@ -12,6 +12,9 @@ interface ImageStore {
   folderGeneration: number;
   /** Messages to show the user: ignored sidecars, failed saves, empty folder. */
   notices: string[];
+  /** Neutral, non-error message about the opened folder (e.g. it has no images); kept until the next folder open. */
+  folderMessage: string | null;
+  setFolderMessage: (message: string | null) => void;
   addNotice: (message: string) => void;
   clearNotices: () => void;
 
@@ -24,7 +27,7 @@ interface ImageStore {
   updateVersionFields: (
     imagePath: string,
     versionId: string,
-    fields: { name?: string; longEdge?: number; jpegQuality?: number }
+    fields: { name?: string; longEdge?: number; jpegQuality?: number; format?: 'jpeg' | 'png' | null }
   ) => void;
   setActiveVersion: (imagePath: string, versionId: string) => void;
   deleteCropVersion: (imagePath: string, versionId: string) => void;
@@ -45,6 +48,12 @@ export const useImageStore = create<ImageStore>()(
     skippedEntries: [],
     folderGeneration: 0,
     notices: [],
+    folderMessage: null,
+
+    setFolderMessage: (message) =>
+      set((state) => {
+        state.folderMessage = message;
+      }),
 
     addNotice: (message) =>
       set((state) => {
@@ -112,6 +121,8 @@ export const useImageStore = create<ImageStore>()(
         if (fields.name !== undefined) version.name = fields.name;
         if (fields.longEdge !== undefined) version.export.longEdge = fields.longEdge;
         if (fields.jpegQuality !== undefined) version.export.jpegQuality = fields.jpegQuality;
+        if (fields.format === null) delete version.export.format; // null = same as source
+        else if (fields.format !== undefined) version.export.format = fields.format;
       }),
 
     setActiveVersion: (imagePath, versionId) =>

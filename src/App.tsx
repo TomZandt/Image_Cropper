@@ -9,6 +9,7 @@ import { useImageStore } from "./stores/imageStore";
 import { invoke } from "@tauri-apps/api/core";
 import type { ThumbnailResult } from "./types";
 import { createAutosaver } from "./lib/autosave";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 
 const autosaver = createAutosaver({
   delayMs: 500,
@@ -33,6 +34,30 @@ function App() {
     return () => {
       unsubscribe();
       void autosaver.flush();
+    };
+  }, []);
+
+  // Flush pending debounced saves when the window is closed (unmount alone never runs on close)
+  useEffect(() => {
+    const onBeforeUnload = () => void autosaver.flush();
+    window.addEventListener("beforeunload", onBeforeUnload);
+    let unlisten: (() => void) | undefined;
+    let disposed = false;
+    getCurrentWindow()
+      .onCloseRequested(async (event) => {
+        event.preventDefault();
+        try {
+          await autosaver.flush();
+        } finally {
+          await getCurrentWindow().destroy();
+        }
+      })
+      .then((fn) => (disposed ? fn() : (unlisten = fn)))
+      .catch(() => {});
+    return () => {
+      disposed = true;
+      window.removeEventListener("beforeunload", onBeforeUnload);
+      unlisten?.();
     };
   }, []);
 

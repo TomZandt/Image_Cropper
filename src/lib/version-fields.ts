@@ -45,3 +45,12 @@ export function validateJpegQuality(input: string): FieldResult<number> {
 export function validateLongEdge(input: string): FieldResult<number> {
   return wholeNumber(input, 1, MAX_LONG_EDGE, "Long edge");
 }
+
+export type ExportFormat = "jpeg" | "png";
+
+/** `"same"` means "keep the source image's format" and maps to `undefined`. */
+export function validateFormat(input: string): FieldResult<ExportFormat | undefined> {
+  if (input === "same") return { ok: true, value: undefined };
+  if (input === "png" || input === "jpeg") return { ok: true, value: input };
+  return { ok: false, error: "Format must be PNG, JPEG or same as source." };
+}
