@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { PRESETS, versionFromPreset, uniquePresetName } from "./presets.ts";
+import { PRESETS, versionFromPreset, uniquePresetName, fitCrop } from "./presets.ts";
 import { validateName } from "./version-fields.ts";
 
 const byName = (n: string) => PRESETS.find((p) => p.name === n)!;
@@ -36,4 +36,9 @@ test("a repeated preset gets a numbered, case-insensitively unique name", () => 
   assert.equal(uniquePresetName("Instagram 1:1", []), "Instagram 1:1");
   assert.equal(uniquePresetName("Instagram 1:1", ["instagram 1:1"]), "Instagram 1:1 (2)");
   assert.equal(uniquePresetName("Instagram 1:1", ["Instagram 1:1", "Instagram 1:1 (2)"]), "Instagram 1:1 (3)");
+});
+
+test("fitCrop gives the largest centred crop of an aspect, or the whole image for Freeform", () => {
+  assert.deepEqual(fitCrop("4:3", { width: 4000, height: 4000 }), { x: 0, y: 500, width: 4000, height: 3000 });
+  assert.deepEqual(fitCrop("Freeform", { width: 800, height: 600 }), { x: 0, y: 0, width: 800, height: 600 });
 });

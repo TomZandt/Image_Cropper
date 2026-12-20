@@ -1,6 +1,6 @@
 // Version presets: a platform's aspect ratio, long edge and quality in one click.
 // A preset produces a normal Crop version, editable like any other.
-import type { CropVersion } from "../types.ts";
+import type { CropVersion, Crop } from "../types.ts";
 import type { Size } from "./crop.ts";
 
 export interface Preset {
@@ -16,28 +16,34 @@ export const PRESETS: Preset[] = [
   { name: "YouTube 16:9", aspect: "16:9", longEdge: 1920, jpegQuality: 90 },
 ];
 
-function ratioOf(aspect: string): number {
-  const [w, h] = aspect.split(":").map(Number);
-  return w / h;
+function ratioOf(aspect: string): number | null {
+  const m = /^(\d+):(\d+)$/.exec(aspect);
+  return m && Number(m[1]) > 0 && Number(m[2]) > 0 ? Number(m[1]) / Number(m[2]) : null;
 }
 
-/** Build a version: the largest crop of the preset's ratio, centred on the image. */
-export function versionFromPreset(preset: Preset, source: Size, id: string, name: string): CropVersion {
-  const ratio = ratioOf(preset.aspect);
+/** The largest crop of an aspect, centred on the image. Freeform (or unknown) is the whole image. */
+export function fitCrop(aspect: string, source: Size): Crop {
+  const ratio = ratioOf(aspect);
+  if (ratio === null) return { x: 0, y: 0, width: source.width, height: source.height };
   let width = Math.min(source.width, source.height * ratio);
   let height = width / ratio;
   width = Math.round(width);
   height = Math.round(Math.min(height, source.height));
   return {
+    x: Math.round((source.width - width) / 2),
+    y: Math.round((source.height - height) / 2),
+    width,
+    height,
+  };
+}
+
+/** Build a version: the largest crop of the preset's ratio, centred on the image. */
+export function versionFromPreset(preset: Preset, source: Size, id: string, name: string): CropVersion {
+  return {
     id,
     name,
     aspect: preset.aspect,
-    crop: {
-      x: Math.round((source.width - width) / 2),
-      y: Math.round((source.height - height) / 2),
-      width,
-      height,
-    },
+    crop: fitCrop(preset.aspect, source),
     export: { longEdge: preset.longEdge, jpegQuality: preset.jpegQuality },
   };
 }

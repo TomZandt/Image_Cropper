@@ -52,3 +52,14 @@ test("shortcut keys without Ctrl or Cmd, or with Alt, do nothing", () => {
 test("shortcuts still work while typing in a field", () => {
   assert.equal(keyToCommand({ key: "o", ctrlKey: true, target: { tagName: "INPUT" } }), "open");
 });
+
+test("Ctrl+Z undoes, Ctrl+Shift+Z and Ctrl+Y redo", () => {
+  assert.equal(keyToCommand({ key: "z", ctrlKey: true, target: null }), "undo");
+  assert.equal(keyToCommand({ key: "Z", ctrlKey: true, shiftKey: true, target: null }), "redo");
+  assert.equal(keyToCommand({ key: "y", metaKey: true, target: null }), "redo");
+});
+
+test("undo and redo are left to a text field while typing in it", () => {
+  assert.equal(keyToCommand({ key: "z", ctrlKey: true, target: { tagName: "INPUT" } }), null);
+  assert.equal(keyToCommand({ key: "y", ctrlKey: true, target: { tagName: "INPUT" } }), null);
+});

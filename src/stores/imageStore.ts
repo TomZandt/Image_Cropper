@@ -2,6 +2,8 @@ import { removeVersion } from '../lib/versions';
 import { create } from 'zustand';
 import { SkippedEntry, ImageFile, ImageCropData, CropVersion, Crop, ExportSettings } from '../types';
 import { immer } from 'zustand/middleware/immer';
+import { current } from 'immer';
+import { emptyHistory, record, undo, redo, History } from '../lib/history';
 
 interface ImageStore {
   images: ImageFile[];
@@ -17,6 +19,11 @@ interface ImageStore {
   setFolderMessage: (message: string | null) => void;
   addNotice: (message: string) => void;
   clearNotices: () => void;
+
+  /** Undo and redo lists per image path. Cleared when a folder is opened. */
+  history: Record<string, History<ImageCropData>>;
+  undo: (imagePath: string) => void;
+  redo: (imagePath: string) => void;
 
   // Actions
   setImages: (images: ImageFile[]) => void;
@@ -36,6 +43,11 @@ interface ImageStore {
   setImagePreview: (imagePath: string, dataUrl: string, width: number, height: number) => void;
 }
 
+/** Remember an image's crop data before an edit, so the edit can be undone. */
+const remember = (state: ImageStore, image: ImageFile) => {
+  state.history[image.path] = record(state.history[image.path] ?? emptyHistory(), current(image.data));
+};
+
 const findImage = (images: ImageFile[], path: string) => images.find((img) => img.path === path);
 
 /** The version currently selected for an image, if any. */
@@ -50,6 +62,27 @@ export const useImageStore = create<ImageStore>()(
     folderGeneration: 0,
     notices: [],
     folderMessage: null,
+    history: {},
+
+    undo: (imagePath) =>
+      set((state) => {
+        const image = findImage(state.images, imagePath);
+        const step = image && undo(state.history[imagePath] ?? emptyHistory(), current(image.data));
+        if (image && step) {
+          image.data = step.value;
+          state.history[imagePath] = step.history;
+        }
+      }),
+
+    redo: (imagePath) =>
+      set((state) => {
+        const image = findImage(state.images, imagePath);
+        const step = image && redo(state.history[imagePath] ?? emptyHistory(), current(image.data));
+        if (image && step) {
+          image.data = step.value;
+          state.history[imagePath] = step.history;
+        }
+      }),
 
     setFolderMessage: (message) =>
       set((state) => {
@@ -75,6 +108,7 @@ export const useImageStore = create<ImageStore>()(
       set((state) => {
         state.images = images;
         state.folderGeneration += 1;
+        state.history = {};
         state.currentImageIndex = images.length > 0 ? 0 : null;
       }),
 
@@ -97,6 +131,7 @@ export const useImageStore = create<ImageStore>()(
       set((state) => {
         const image = findImage(state.images, imagePath);
         if (image) {
+          remember(state, image);
           image.data.versions.push(version);
           image.data.activeVersionId = version.id; // Set new version as active
         }
@@ -108,6 +143,7 @@ export const useImageStore = create<ImageStore>()(
         if (image) {
           const version = image.data.versions.find((v: CropVersion) => v.id === versionId);
           if (version) {
+            remember(state, image);
             version.crop = newCrop;
             version.export = newExport;
           }
@@ -118,7 +154,8 @@ export const useImageStore = create<ImageStore>()(
       set((state) => {
         const image = state.images.find((img: ImageFile) => img.path === imagePath);
         const version = image?.data.versions.find((v: CropVersion) => v.id === versionId);
-        if (!version) return;
+        if (!image || !version) return;
+        remember(state, image);
         if (fields.name !== undefined) version.name = fields.name;
         if (fields.longEdge !== undefined) version.export.longEdge = fields.longEdge;
         if (fields.jpegQuality !== undefined) version.export.jpegQuality = fields.jpegQuality;
@@ -138,6 +175,7 @@ export const useImageStore = create<ImageStore>()(
       set((state) => {
         const image = findImage(state.images, imagePath);
         if (image) {
+          remember(state, image);
           image.data = removeVersion(image.data, versionId);
         }
       }),
@@ -146,7 +184,11 @@ export const useImageStore = create<ImageStore>()(
       set((state) => {
         const image = findImage(state.images, imagePath);
         const version = image && getActiveVersion(image.data);
-        if (version) {
+        if (image && version) {
+          const c = version.crop;
+          const same = c.x === crop.x && c.y === crop.y && c.width === crop.width && c.height === crop.height;
+          if (same && (aspect === undefined || aspect === version.aspect)) return; // nothing changed
+          remember(state, image);
           version.crop = crop;
           if (aspect !== undefined) version.aspect = aspect;
         }

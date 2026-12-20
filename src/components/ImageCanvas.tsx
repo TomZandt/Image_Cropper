@@ -13,13 +13,14 @@ import GridOverlay from './GridOverlay';
 import GridToggles from './GridToggles';
 import CropShade from './CropShade';
 import { Chip } from './ui/chip';
+import { fitCrop } from '../lib/presets';
 import { useOpenFolder } from '../lib/useOpenFolder';
 
 const MIN_SIZE = 5; // view pixels
 const zoomButton = 'h-7 w-7 text-paper/80 transition-colors hover:bg-[#2c2c2c] hover:text-white disabled:pointer-events-none disabled:opacity-30';
 
 const ImageCanvas: React.FC = () => {
-  const { images, currentImageIndex, setActiveCrop } = useImageStore();
+  const { images, currentImageIndex, setActiveCrop, history, undo, redo } = useImageStore();
   const openFolder = useOpenFolder();
   const imageFile: ImageFile | undefined =
     currentImageIndex !== null ? images[currentImageIndex] : undefined;
@@ -120,6 +121,22 @@ const ImageCanvas: React.FC = () => {
               ))}
             </div>
             <GridToggles />
+            <div className="ml-auto flex items-center gap-1" role="group" aria-label="Edit">
+              <Button variant="ghost" size="sm" onClick={() => undo(imageFile.path)} disabled={!history[imageFile.path]?.past.length} title="Undo (Ctrl+Z)">
+                Undo
+              </Button>
+              <Button variant="ghost" size="sm" onClick={() => redo(imageFile.path)} disabled={!history[imageFile.path]?.future.length} title="Redo (Ctrl+Shift+Z)">
+                Redo
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => source && setActiveCrop(imageFile.path, fitCrop(aspect, source))}
+                title="Put the crop back to the largest one that fits"
+              >
+                Reset crop
+              </Button>
+            </div>
           </>
         ) : (
           <span className="text-xs text-smoke">Crop tools appear when an image is open.</span>

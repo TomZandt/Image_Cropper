@@ -8,7 +8,7 @@ import { Button } from '../components/ui/button';
 import { useOpenFolder } from '../lib/useOpenFolder';
 
 const Toolbar: React.FC = () => {
-  const { images, currentImageIndex, setCurrentImageIndex, skippedEntries, notices, folderMessage } = useImageStore();
+  const { images, currentImageIndex, setCurrentImageIndex, skippedEntries, notices, folderMessage, undo, redo } = useImageStore();
   const [exportResults, setExportResults] = useState<VersionResult[]>([]);
 
   const openFolder = useOpenFolder();
@@ -94,6 +94,8 @@ const Toolbar: React.FC = () => {
         if (command === 'open') void handleOpenFolder();
         else if (command === 'export' && canExport) void handleExport();
         else if (command === 'exportAll' && images.length > 0) void handleExportAll();
+        else if (command === 'undo' && current) undo(current.path);
+        else if (command === 'redo' && current) redo(current.path);
         return;
       }
       const delta = keyToStep(e as unknown as Parameters<typeof keyToStep>[0]);
