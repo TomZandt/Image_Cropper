@@ -8,6 +8,8 @@ import Konva from 'konva';
 import useImage from 'use-image';
 import { useImageStore } from '../stores/imageStore';
 import { ImageFile } from '../types';
+import GridOverlay from './GridOverlay';
+import GridToggles from './GridToggles';
 import { clampToBounds, fitToContainer, sourceToView, viewToSource } from '../lib/crop';
 
 const MIN_SIZE = 5; // view pixels
@@ -76,10 +78,12 @@ const ImageCanvas: React.FC = () => {
   };
 
   return (
-    <div ref={containerRef} className="flex-1 min-w-0 bg-gray-900 flex items-center justify-center overflow-hidden">
+    <div ref={containerRef} className="relative flex-1 min-w-0 bg-gray-900 flex items-center justify-center overflow-hidden">
       {!imageFile || !image || !cropRect ? (
         <div className="text-gray-400">Select an image to start cropping.</div>
       ) : (
+        <>
+        <GridToggles />
         <Stage width={view.width} height={view.height}>
           <Layer>
             <Image image={image} x={0} y={0} width={view.width} height={view.height} />
@@ -104,6 +108,7 @@ const ImageCanvas: React.FC = () => {
               onDragEnd={commit}
               onTransformEnd={commit}
             />
+            <GridOverlay rectRef={rectRef} cropRect={cropRect} />
             <Transformer
               ref={trRef}
               rotateEnabled={false}
@@ -120,6 +125,7 @@ const ImageCanvas: React.FC = () => {
             />
           </Layer>
         </Stage>
+        </>
       )}
     </div>
   );
