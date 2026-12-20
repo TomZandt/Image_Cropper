@@ -66,3 +66,20 @@ export function loadLastExportFolder(): string | null {
 export function saveLastExportFolder(path: string): void {
   write(EXPORT_KEY, path);
 }
+
+export type ExportLayout = "folders" | "together";
+export type ExportScope = "image" | "all";
+
+/** One image: a single folder reads best. A whole folder of images: a folder per version, so each size is a ready set. */
+export function defaultLayout(scope: ExportScope): ExportLayout {
+  return scope === "image" ? "together" : "folders";
+}
+
+export function loadExportLayout(scope: ExportScope): ExportLayout {
+  const saved = read(`exportLayout:${scope}`);
+  return saved === "folders" || saved === "together" ? saved : defaultLayout(scope);
+}
+
+export function saveExportLayout(scope: ExportScope, layout: ExportLayout): void {
+  write(`exportLayout:${scope}`, layout);
+}

@@ -14,9 +14,9 @@
 
 **Sidecar** — the `<full image filename>.crop.json` file next to an image holding its crop versions. It is saved automatically on change and read when the folder is opened. A sidecar that cannot be read is copied to `<sidecar>.bak` before being replaced.
 
-**Export** — writing each crop version of one image out as a cropped, resized file, each into its own subfolder named after the version, inside a chosen destination folder.
+**Export** — writing each crop version of one image out as a cropped, resized file. The **export layout** is either a folder per version (named after it) holding files with the original names, or one folder with the version in each file name. The export panel lists the files before anything is written.
 
-**Export All** — Export for every image in the folder, into one destination folder (the picker starts in Downloads).
+**Export All** — Export for every image in the folder, into one destination folder.
 
 **Long edge** — the target size, in pixels, of the longer side of an exported file.
 

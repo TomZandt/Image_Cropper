@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { addRecent, removeRecent, parentDir, folderLabel, MAX_RECENT } from "./recent.ts";
+import { addRecent, removeRecent, parentDir, folderLabel, defaultLayout, MAX_RECENT } from "./recent.ts";
 
 test("the newest folder goes first and is never listed twice", () => {
   assert.deepEqual(addRecent(["/a", "/b"], "/b"), ["/b", "/a"]);
@@ -36,4 +36,9 @@ test("folderLabel is the last part of the path", () => {
 test("a network share root has no parent to start a dialog in", () => {
   assert.equal(parentDir("\\\\server\\share"), null);
   assert.equal(parentDir("\\\\server\\share\\Shoot"), "\\\\server\\share");
+});
+
+test("one image exports to a single folder by default, a whole folder to a folder per version", () => {
+  assert.equal(defaultLayout("image"), "together");
+  assert.equal(defaultLayout("all"), "folders");
 });

@@ -2,16 +2,17 @@ import React, { useEffect, useState } from 'react';
 import { keyToStep, keyToCommand } from '../lib/navigation';
 import { useStepImage } from '../lib/useStepImage';
 import { invoke } from '@tauri-apps/api/core';
-import { downloadDir } from '@tauri-apps/api/path';
 import { useImageStore } from '../stores/imageStore';
 import { VersionResult, ImageResult } from '../types';
 import { Button } from '../components/ui/button';
 import { useOpenFolder } from '../lib/useOpenFolder';
-import { loadLastExportFolder, saveLastExportFolder } from '../lib/recent';
+import type { ExportLayout, ExportScope } from '../lib/recent';
+import ExportPanel from './ExportPanel';
 
 const Toolbar: React.FC = () => {
   const { images, currentImageIndex, skippedEntries, notices, folderMessage, undo, redo, saveState } = useImageStore();
   const [exportResults, setExportResults] = useState<VersionResult[]>([]);
+  const [exportFolder, setExportFolder] = useState<string | null>(null);
 
   const openFolder = useOpenFolder();
   // One long job at a time: the buttons say what is running and stay off until it finishes.
@@ -31,28 +32,37 @@ const Toolbar: React.FC = () => {
   // Exporting needs at least one version to write.
   const canExport = !!current && current.data.versions.length > 0;
 
-  // Start where the last export went, or in Downloads the first time, and remember the choice.
-  const pickExportFolder = async (): Promise<string | null> => {
-    const defaultPath = loadLastExportFolder() ?? (await downloadDir());
-    const chosen: string | null = await invoke('select_folder', { defaultPath });
-    if (chosen) saveLastExportFolder(chosen);
-    return chosen;
-  };
+  // Exporting opens a panel that says what will be written and where; the work happens when it is confirmed.
+  const [panel, setPanel] = useState<ExportScope | null>(null);
 
-  const exportCurrent = async () => {
+  const runExport = async (scope: ExportScope, outputDir: string, layout: ExportLayout) => {
     // Read the store now, not the values from the last render: a field that was being edited has just committed.
     const { images: latest, currentImageIndex: index } = useImageStore.getState();
-    const currentImage = index !== null ? latest[index] : undefined;
-    if (!currentImage) return;
     try {
-      const outputDir = await pickExportFolder();
-      if (!outputDir) return;
-      const results: VersionResult[] = await invoke('export_versions', {
-        imagePath: currentImage.path,
-        versions: currentImage.data.versions,
-        outputDir,
-      });
-      setExportResults(results);
+      if (scope === 'image') {
+        const currentImage = index !== null ? latest[index] : undefined;
+        if (!currentImage) return;
+        const results: VersionResult[] = await invoke('export_versions', {
+          imagePath: currentImage.path,
+          versions: currentImage.data.versions,
+          outputDir,
+          layout,
+        });
+        setExportResults(results);
+      } else {
+        const perImage: ImageResult[] = await invoke('export_all', {
+          images: latest.map((i) => ({ path: i.path, versions: i.data.versions })),
+          outputDir,
+          layout,
+        });
+        const names = new Map(latest.map((i) => [i.path, i.name]));
+        setExportResults(
+          perImage.flatMap((img) =>
+            img.results.map((r) => ({ ...r, versionName: `${names.get(img.path) ?? img.path} / ${r.versionName}` })),
+          ),
+        );
+      }
+      setExportFolder(outputDir);
     } catch (error) {
       console.error('Error during export:', error);
       setExportResults([
@@ -61,33 +71,8 @@ const Toolbar: React.FC = () => {
     }
   };
 
-  // Export All: every image, every version, into a folder the user picks (Downloads by default).
-  const exportEverything = async () => {
-    const images = useImageStore.getState().images;
-    if (images.length === 0) return;
-    try {
-      const outputDir = await pickExportFolder();
-      if (!outputDir) return;
-      const perImage: ImageResult[] = await invoke('export_all', {
-        images: images.map((i) => ({ path: i.path, versions: i.data.versions })),
-        outputDir,
-      });
-      const names = new Map(images.map((i) => [i.path, i.name]));
-      setExportResults(
-        perImage.flatMap((img) =>
-          img.results.map((r) => ({ ...r, versionName: `${names.get(img.path) ?? img.path} / ${r.versionName}` })),
-        ),
-      );
-    } catch (error) {
-      console.error('Error during export all:', error);
-      setExportResults([
-        { versionId: '', versionName: 'Export All', folder: '', path: '', ok: false, error: String(error) },
-      ]);
-    }
-  };
-
-  const handleExport = () => run('export', exportCurrent);
-  const handleExportAll = () => run('export', exportEverything);
+  const handleExport = () => canExport && busy === null && setPanel('image');
+  const handleExportAll = () => images.length > 0 && busy === null && setPanel('all');
 
   const step = useStepImage();
 
@@ -99,8 +84,8 @@ const Toolbar: React.FC = () => {
         // Let a field being typed in commit its value first, so the action sees it.
         if (command === 'export' || command === 'exportAll') (document.activeElement as HTMLElement | null)?.blur?.();
         if (command === 'open') void handleOpenFolder();
-        else if (command === 'export' && canExport) void handleExport();
-        else if (command === 'exportAll' && images.length > 0) void handleExportAll();
+        else if (command === 'export') handleExport();
+        else if (command === 'exportAll') handleExportAll();
         else if (command === 'undo' && current) undo(current.path);
         else if (command === 'redo' && current) redo(current.path);
         return;
@@ -151,11 +136,23 @@ const Toolbar: React.FC = () => {
           </Button>
         </div>
       </header>
+      {panel && (
+        <ExportPanel
+          scope={panel}
+          onCancel={() => setPanel(null)}
+          onExport={(folder, layout) => {
+            const scope = panel;
+            setPanel(null);
+            void run('export', () => runExport(scope, folder, layout));
+          }}
+        />
+      )}
       {exportResults.length > 0 && (
         <section aria-label="Export results" className="shrink-0 border-b border-line bg-panel px-4 py-2 text-xs">
           <div className="mb-1 flex items-center justify-between text-smoke">
             <span>
-              {exportResults.filter((r) => r.ok).length} of {exportResults.length} exported
+              {exportResults.filter((r) => r.ok).length} of {exportResults.length} saved
+              {exportFolder && <span> to {exportFolder}</span>}
             </span>
             <button type="button" className="text-smoke hover:text-white" onClick={() => setExportResults([])}>
               Dismiss
