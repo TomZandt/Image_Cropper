@@ -45,6 +45,16 @@ The app ships on Linux, macOS and Windows, and CI builds all three. So:
   `fn` runs on the main thread and freezes or deadlocks the window.
 - Commit `Cargo.lock` and `package-lock.json`; CI uses `npm ci` and `--locked`.
 
+## Toolchain and dependencies
+
+- Everything builds locally in the repo (`node_modules/`, `src-tauri/target/`); no global installs
+  beyond Node and Rust. [.nvmrc](.nvmrc) names the Node version CI uses and
+  [rust-toolchain.toml](rust-toolchain.toml) names the Rust one, so your machine matches CI.
+- The lockfiles are the version pin. Keep `package.json` and `Cargo.toml` on normal ranges
+  (no exact pins) and install with `npm ci`; Dependabot opens weekly update PRs.
+- `.gitattributes` keeps LF line endings on Windows, and `.editorconfig` sets indent and encoding.
+  Do not change line endings by hand.
+
 ## Before you push
 
 ```bash

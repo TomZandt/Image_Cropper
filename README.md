@@ -32,14 +32,14 @@ Installers for Windows (`.exe`, `.msi`), macOS (`.dmg`) and Linux (`.deb`, `.rpm
 
 ## Development
 
-Requirements: Node.js 22.18 or newer, a stable [Rust toolchain](https://rustup.rs), and per OS:
+Requirements: Node.js (version in [.nvmrc](.nvmrc); 22.18 is the minimum), the Rust toolchain from [rustup](https://rustup.rs) (it reads [rust-toolchain.toml](rust-toolchain.toml) and installs the right one), and per OS:
 
 - **Linux:** `webkit2gtk-4.1`, `libappindicator`, `librsvg`, `patchelf` (Debian/Ubuntu: `sudo apt install libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf`; Arch: `sudo pacman -S webkit2gtk-4.1 libappindicator-gtk3 librsvg patchelf`)
 - **macOS:** Xcode Command Line Tools (`xcode-select --install`)
 - **Windows:** Microsoft C++ Build Tools (MSVC) and WebView2
 
 ```bash
-npm install
+npm ci                   # exact versions from the lockfile; everything stays in node_modules/ and src-tauri/target/
 npm run tauri dev        # run the app
 npm run tauri build      # build installers
 npm run build            # typecheck and build the frontend
