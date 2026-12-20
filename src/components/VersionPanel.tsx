@@ -50,10 +50,22 @@ const VersionPanel: React.FC = () => {
     }
   };
 
+  // Deleting asks twice: the first click arms the button, the second deletes. It disarms on its own.
+  const [armedDeleteId, setArmedDeleteId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!armedDeleteId) return;
+    const timer = setTimeout(() => setArmedDeleteId(null), 3000);
+    return () => clearTimeout(timer);
+  }, [armedDeleteId]);
+
   const handleDeleteVersion = (versionId: string) => {
-    if (currentImage) {
-      deleteCropVersion(currentImage.path, versionId);
+    if (!currentImage) return;
+    if (armedDeleteId !== versionId) {
+      setArmedDeleteId(versionId);
+      return;
     }
+    setArmedDeleteId(null);
+    deleteCropVersion(currentImage.path, versionId);
   };
 
   const [nameText, setNameText] = useState('');
@@ -160,10 +172,15 @@ const VersionPanel: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => handleDeleteVersion(version.id)}
-                      aria-label={`Delete ${version.name}`}
-                      className="px-3 text-xs text-smoke opacity-0 transition-opacity hover:text-danger focus-visible:opacity-100 group-hover:opacity-100"
+                      onBlur={() => setArmedDeleteId((id) => (id === version.id ? null : id))}
+                      aria-label={armedDeleteId === version.id ? `Confirm delete ${version.name}` : `Delete ${version.name}`}
+                      className={`px-3 text-xs transition-opacity focus-visible:opacity-100 ${
+                        armedDeleteId === version.id
+                          ? 'text-danger opacity-100'
+                          : 'text-smoke opacity-0 hover:text-danger group-hover:opacity-100'
+                      }`}
                     >
-                      Delete
+                      {armedDeleteId === version.id ? 'Click to confirm' : 'Delete'}
                     </button>
                   </li>
                 );
