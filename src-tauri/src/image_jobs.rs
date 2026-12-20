@@ -73,7 +73,7 @@ fn thumbnail_data_url(path: &Path, max_dimension: Option<u32>) -> Result<Thumbna
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::time::Duration;
+    use std::future::Future;
 
     fn write_large_png(dir: &std::path::Path) -> PathBuf {
         // 24 MP, as in the spec
@@ -91,8 +91,7 @@ mod tests {
         let folder = dir.path().to_path_buf();
 
         tauri::async_runtime::block_on(async move {
-            let thumb = tauri::async_runtime::spawn(get_thumbnail(big.to_string_lossy().into_owned(), Some(256)));
-            let_decode_start().await;
+            let thumb = spawn_started(get_thumbnail(big.to_string_lossy().into_owned(), Some(256)));
             let listed = load_folder(folder).await.unwrap();
             assert_eq!(listed.images.len(), 1);
             assert!(!thumb.inner().is_finished(), "decode should still be running");
@@ -112,8 +111,10 @@ mod tests {
         image::RgbImage::from_pixel(40, 40, image::Rgb([1, 2, 3])).save(&small).unwrap();
         let folder = dir.path().to_path_buf();
         let out = dir.path().join("out");
-        // many versions of a 24 MP image keep the export busy for a good while
-        let versions = (0..6)
+        // Many versions of a 24 MP image keep the export busy for far longer than the
+        // listing and the small thumbnail below take, so the "still running" check
+        // does not depend on how fast the machine is.
+        let versions = (0..12)
             .map(|i| CropVersion {
                 id: format!("v{i}"),
                 name: format!("V{i}"),
@@ -124,11 +125,7 @@ mod tests {
             .collect();
 
         tauri::async_runtime::block_on(async move {
-            let export = tauri::async_runtime::spawn(export_all(
-                vec![ImageExport { path: big, versions }],
-                out,
-            ));
-            let_decode_start().await;
+            let export = spawn_started(export_all(vec![ImageExport { path: big, versions }], out));
             let listed = load_folder(folder).await.unwrap();
             assert_eq!(listed.images.len(), 2);
             let thumb = get_thumbnail(small.to_string_lossy().into_owned(), Some(20)).await.unwrap();
@@ -139,10 +136,20 @@ mod tests {
         });
     }
 
-    async fn let_decode_start() {
-        spawn_blocking(|| std::thread::sleep(Duration::from_millis(20)))
-            .await
-            .unwrap();
+    /// Spawn `job` and return once the runtime has begun running it, so the
+    /// caller never races the job's start-up (no sleeping and hoping).
+    fn spawn_started<F>(job: F) -> tauri::async_runtime::JoinHandle<F::Output>
+    where
+        F: Future + Send + 'static,
+        F::Output: Send + 'static,
+    {
+        let (started_tx, started_rx) = std::sync::mpsc::channel();
+        let handle = tauri::async_runtime::spawn(async move {
+            started_tx.send(()).unwrap();
+            job.await
+        });
+        started_rx.recv().unwrap();
+        handle
     }
 
     #[test]
