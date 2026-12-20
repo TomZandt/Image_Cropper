@@ -5,6 +5,7 @@ use std::path::PathBuf;
 pub use crate::sidecar::{CropVersion, ImageCropData, LoadedCropData, OutputFormat};
 use serde::Serialize;
 
+use std::collections::HashSet;
 use std::fs;
 use rayon::prelude::*; // Import for parallel iterators
 
@@ -27,6 +28,8 @@ pub struct VersionResult {
     pub version_name: String,
     /// Sanitised, unique folder name actually used under the destination.
     pub folder: String,
+    /// Full path of the file written (empty when nothing was written).
+    pub path: String,
     pub ok: bool,
     pub error: Option<String>,
 }
@@ -86,6 +89,18 @@ fn export_versions_sync(
     versions: Vec<CropVersion>,
     output_dir: PathBuf,
 ) -> Result<Vec<VersionResult>, String> {
+    export_versions_tracked(image_path, versions, output_dir, &mut HashSet::new())
+}
+
+/// Export one image's versions. `used` holds the lower-cased
+/// (folder, file name) pairs already written in this batch, so files from
+/// different images that would land on the same path get a numeric suffix.
+fn export_versions_tracked(
+    image_path: PathBuf,
+    versions: Vec<CropVersion>,
+    output_dir: PathBuf,
+    used: &mut HashSet<(String, String)>,
+) -> Result<Vec<VersionResult>, String> {
     fs::create_dir_all(&output_dir)
         .map_err(|e| format!("Failed to create output directory {:?}: {}", output_dir, e))?;
 
@@ -95,20 +110,56 @@ fn export_versions_sync(
         .to_owned();
     let folders = safe_unique_names(versions.iter().map(|v| v.name.as_str()));
 
-    Ok(versions
-        .par_iter()
-        .zip(folders.into_par_iter())
+    // Decide every output name up front (sequentially) so parallel writes can't collide.
+    let planned: Vec<_> = versions
+        .iter()
+        .zip(folders)
         .map(|(version, folder)| {
-            let outcome = export_one(&image_path, &output_dir.join(&folder), &file_name, version);
+            let named = output_name_and_format(&file_name, version.export.format).map(|(name, format)| {
+                let name = unique_file_name(&name.to_string_lossy(), &folder, used);
+                (name, format)
+            });
+            (version, folder, named)
+        })
+        .collect();
+
+    Ok(planned
+        .into_par_iter()
+        .map(|(version, folder, named)| {
+            let (path, outcome) = match named {
+                Ok((name, format)) => {
+                    let dir = output_dir.join(&folder);
+                    let target = dir.join(&name);
+                    let r = export_one(&image_path, &dir, &target, version, format);
+                    (target.to_string_lossy().into_owned(), r)
+                }
+                Err(e) => (String::new(), Err(e)),
+            };
             VersionResult {
                 version_id: version.id.clone(),
                 version_name: version.name.clone(),
                 folder,
+                path,
                 ok: outcome.is_ok(),
                 error: outcome.err(),
             }
         })
         .collect())
+}
+
+/// `name` made unique inside `folder` (case-insensitively): "a.jpg" -> "a (2).jpg".
+fn unique_file_name(name: &str, folder: &str, used: &mut HashSet<(String, String)>) -> String {
+    let path = std::path::Path::new(name);
+    let stem = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+    let ext = path.extension().map(|e| format!(".{}", e.to_string_lossy())).unwrap_or_default();
+    let key = |n: &str| (folder.to_lowercase(), n.to_lowercase());
+    let mut candidate = name.to_string();
+    let mut i = 2;
+    while !used.insert(key(&candidate)) {
+        candidate = format!("{stem} ({i}){ext}");
+        i += 1;
+    }
+    candidate
 }
 
 /// One image and the crop versions to export from it.
@@ -136,11 +187,12 @@ pub async fn export_all(images: Vec<ImageExport>, output_dir: PathBuf) -> Result
 fn export_all_sync(images: Vec<ImageExport>, output_dir: PathBuf) -> Result<Vec<ImageResult>, String> {
     fs::create_dir_all(&output_dir)
         .map_err(|e| format!("Failed to create output directory {:?}: {}", output_dir, e))?;
+    let mut used = HashSet::new();
     Ok(images
         .into_iter()
         .map(|img| {
             let shown = img.path.to_string_lossy().into_owned();
-            let results = match export_versions_sync(img.path, img.versions.clone(), output_dir.clone()) {
+            let results = match export_versions_tracked(img.path, img.versions.clone(), output_dir.clone(), &mut used) {
                 Ok(r) => r,
                 Err(e) => img
                     .versions
@@ -149,6 +201,7 @@ fn export_all_sync(images: Vec<ImageExport>, output_dir: PathBuf) -> Result<Vec<
                         version_id: v.id.clone(),
                         version_name: v.name.clone(),
                         folder: String::new(),
+                        path: String::new(),
                         ok: false,
                         error: Some(e.clone()),
                     })
@@ -186,22 +239,16 @@ fn output_name_and_format(
 fn export_one(
     image_path: &std::path::Path,
     dir: &std::path::Path,
-    file_name: &std::ffi::OsStr,
+    target: &std::path::Path,
     version: &CropVersion,
+    format: image::ImageFormat,
 ) -> Result<(), String> {
     if version.crop.width == 0 || version.crop.height == 0 {
         return Err("Crop is empty".to_string());
     }
-    let (out_name, format) = output_name_and_format(file_name, version.export.format)?;
     fs::create_dir_all(dir).map_err(|e| format!("Failed to create folder: {e}"))?;
-    image_processing::process_and_save_image(
-        image_path,
-        &dir.join(out_name),
-        &version.crop,
-        &version.export,
-        format,
-    )
-    .map_err(|e| e.to_string())
+    image_processing::process_and_save_image(image_path, target, &version.crop, &version.export, format)
+        .map_err(|e| e.to_string())
 }
 
 #[cfg(test)]
@@ -377,5 +424,26 @@ mod export_tests {
         assert!(out.join("V1").join("a.png").is_file());
         assert!(out.join("V2").join("a.png").is_file());
         assert!(out.join("V1").join("b.png").is_file());
+    }
+
+    #[test]
+    fn export_all_never_overwrites_across_images_even_case_insensitively() {
+        let dir = tempfile::tempdir().unwrap();
+        let a_png = quadrant_png(dir.path(), "a.png", false);
+        let sub = dir.path().join("sub");
+        fs::create_dir(&sub).unwrap();
+        let upper = quadrant_png(&sub, "A.png", false);
+        let jobs = |p: PathBuf| ImageExport { path: p, versions: vec![crop_version("V", 0, 0, Some(OutputFormat::Jpeg))] };
+        let out = dir.path().join("out");
+        // a.png and A.png both become *.jpg in folder V; a second image with the same name too
+        let res = export_all_sync(vec![jobs(a_png.clone()), jobs(upper), jobs(a_png)], out.clone()).unwrap();
+        assert!(res.iter().all(|i| i.results.iter().all(|r| r.ok)), "{res:?}");
+        let mut names: Vec<String> = fs::read_dir(out.join("V")).unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().to_lowercase()).collect();
+        names.sort();
+        assert_eq!(names, vec!["a (2).jpg", "a (3).jpg", "a.jpg"]);
+        let written: std::collections::HashSet<_> =
+            res.iter().flat_map(|i| i.results.iter().map(|r| r.path.to_lowercase())).collect();
+        assert_eq!(written.len(), 3);
     }
 }

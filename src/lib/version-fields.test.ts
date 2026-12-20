@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { validateName, validateJpegQuality, validateLongEdge } from "./version-fields.ts";
+import { validateName, validateJpegQuality, validateLongEdge, validateFormat } from "./version-fields.ts";
 
 test("a name is trimmed and accepted", () => {
   assert.deepEqual(validateName("  Square  ", []), { ok: true, value: "Square" });
@@ -51,4 +51,15 @@ test("long edge rejects zero, huge, fractional and non-numeric input", () => {
 
 test("a colon is allowed in a name because export replaces it in the folder name", () => {
   assert.deepEqual(validateName("Instagram 1:1", []), { ok: true, value: "Instagram 1:1" });
+});
+
+test("export format accepts same-as-source, PNG and JPEG", () => {
+  assert.deepEqual(validateFormat("same"), { ok: true, value: undefined });
+  assert.deepEqual(validateFormat("png"), { ok: true, value: "png" });
+  assert.deepEqual(validateFormat("jpeg"), { ok: true, value: "jpeg" });
+});
+
+test("an unknown export format is rejected", () => {
+  assert.equal(validateFormat("gif").ok, false);
+  assert.equal(validateFormat("").ok, false);
 });

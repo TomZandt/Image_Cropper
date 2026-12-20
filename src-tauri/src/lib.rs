@@ -8,11 +8,13 @@ use tauri_plugin_dialog::DialogExt;
 
 // Tauri command to open a folder selection dialog
 #[tauri::command]
-async fn select_folder(app_handle: tauri::AppHandle) -> Option<String> {
+async fn select_folder(app_handle: tauri::AppHandle, default_path: Option<String>) -> Option<String> {
     // async commands run off the main thread, so the dialog can use it while we wait
-    app_handle
-        .dialog()
-        .file()
+    let mut dialog = app_handle.dialog().file();
+    if let Some(dir) = default_path.filter(|d| !d.is_empty()) {
+        dialog = dialog.set_directory(dir);
+    }
+    dialog
         .blocking_pick_folder()
         .map(|fp| fp.to_string())
 }
