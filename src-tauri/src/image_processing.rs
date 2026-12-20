@@ -3,7 +3,7 @@ use anyhow::{anyhow, Result};
 use image::codecs::jpeg::JpegEncoder;
 use image::codecs::png::PngEncoder;
 use image::ImageEncoder;
-use image::{io::Reader as ImageReader, DynamicImage, GenericImageView, ImageFormat};
+use image::{DynamicImage, GenericImageView, ImageFormat, ImageReader};
 use std::fs::File;
 use std::path::Path;
 
@@ -90,7 +90,7 @@ pub fn process_and_save_image(
                 rgb_img.as_raw(),
                 rgb_img.width(),
                 rgb_img.height(),
-                image::ColorType::Rgb8,
+                image::ExtendedColorType::Rgb8,
             )?;
         }
         ImageFormat::Png => {
@@ -100,7 +100,7 @@ pub fn process_and_save_image(
                 rgba_img.as_raw(),
                 rgba_img.width(),
                 rgba_img.height(),
-                image::ColorType::Rgba8,
+                image::ExtendedColorType::Rgba8,
             )?;
         }
         _ => return Err(anyhow!("Unsupported output format: {:?}", format)),
