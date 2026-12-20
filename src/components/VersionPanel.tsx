@@ -4,6 +4,7 @@ import { useImageStore, getActiveVersion } from '../stores/imageStore';
 import { CropVersion, Crop, ExportSettings } from '../types';
 import { v4 as uuidv4 } from 'uuid'; // For generating unique IDs
 import { fullCrop } from '../lib/crop';
+import { PRESETS, Preset, versionFromPreset, uniquePresetName } from '../lib/presets';
 import { validateName, validateJpegQuality, validateLongEdge, FieldResult } from '../lib/version-fields';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 import { Button } from '../components/ui/button';
@@ -31,6 +32,18 @@ const VersionPanel: React.FC = () => {
       };
       addCropVersion(currentImage.path, newVersion);
     }
+  };
+
+  const handleAddPreset = (preset: Preset) => {
+    if (!currentImage) return;
+    const name = uniquePresetName(preset.name, currentImage.data.versions.map((v) => v.name));
+    const version = versionFromPreset(
+      preset,
+      { width: currentImage.originalWidth ?? 0, height: currentImage.originalHeight ?? 0 },
+      uuidv4(),
+      name
+    );
+    addCropVersion(currentImage.path, version);
   };
 
   const handleSetActiveVersion = (versionId: string) => {
@@ -112,6 +125,20 @@ const VersionPanel: React.FC = () => {
         >
           Add New Version
         </Button>
+        <div className="flex gap-2 mb-4">
+          {PRESETS.map((preset) => (
+            <Button
+              key={preset.name}
+              variant="outline"
+              size="sm"
+              className="flex-1"
+              onClick={() => handleAddPreset(preset)}
+              disabled={!currentImage}
+            >
+              {preset.name}
+            </Button>
+          ))}
+        </div>
 
         {currentImage ? (
           <div className="space-y-2">

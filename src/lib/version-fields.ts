@@ -5,7 +5,8 @@ export type FieldResult<T> = { ok: true; value: T } | { ok: false; error: string
 
 const MAX_NAME_LENGTH = 64;
 const MAX_LONG_EDGE = 16384;
-const FORBIDDEN_CHARS = /[:*?"<>|/\\\u0000-\u001f]/;
+// A colon is allowed (preset names like "Instagram 1:1"): export swaps it for "_".
+const FORBIDDEN_CHARS = /[*?"<>|/\\\u0000-\u001f]/;
 const WINDOWS_RESERVED = /^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\..*)?$/i;
 
 export function validateName(input: string, otherNames: string[]): FieldResult<string> {
@@ -15,7 +16,7 @@ export function validateName(input: string, otherNames: string[]): FieldResult<s
     return { ok: false, error: `Name can be at most ${MAX_NAME_LENGTH} characters.` };
   }
   if (FORBIDDEN_CHARS.test(name)) {
-    return { ok: false, error: 'Name can\'t contain : * ? " < > | / \\' };
+    return { ok: false, error: 'Name can\'t contain * ? " < > | / \\' };
   }
   if (name === "." || name === ".." || name.endsWith(".") || WINDOWS_RESERVED.test(name)) {
     return { ok: false, error: "That name can't be used as a folder name." };

@@ -1,0 +1,39 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { PRESETS, versionFromPreset, uniquePresetName } from "./presets.ts";
+import { validateName } from "./version-fields.ts";
+
+const byName = (n: string) => PRESETS.find((p) => p.name === n)!;
+
+test("Instagram 1:1 and YouTube 16:9 presets exist", () => {
+  assert.deepEqual(byName("Instagram 1:1"), { name: "Instagram 1:1", aspect: "1:1", longEdge: 1080, jpegQuality: 90 });
+  assert.deepEqual(byName("YouTube 16:9"), { name: "YouTube 16:9", aspect: "16:9", longEdge: 1920, jpegQuality: 90 });
+});
+
+test("every preset name passes the version name validation", () => {
+  for (const p of PRESETS) assert.equal(validateName(p.name, []).ok, true, p.name);
+});
+
+test("a 1:1 preset gives the largest centred square in a landscape image", () => {
+  const v = versionFromPreset(byName("Instagram 1:1"), { width: 4000, height: 3000 }, "id1", "Instagram 1:1");
+  assert.deepEqual(v.crop, { x: 500, y: 0, width: 3000, height: 3000 });
+  assert.equal(v.aspect, "1:1");
+  assert.deepEqual(v.export, { longEdge: 1080, jpegQuality: 90 });
+  assert.equal(v.id, "id1");
+});
+
+test("a 16:9 preset in a portrait image is centred vertically", () => {
+  const v = versionFromPreset(byName("YouTube 16:9"), { width: 900, height: 1600 }, "id2", "YouTube 16:9");
+  assert.deepEqual(v.crop, { x: 0, y: 547, width: 900, height: 506 });
+});
+
+test("an unknown image size gives a zero crop rather than NaN", () => {
+  const v = versionFromPreset(byName("Instagram 1:1"), { width: 0, height: 0 }, "i", "n");
+  assert.deepEqual(v.crop, { x: 0, y: 0, width: 0, height: 0 });
+});
+
+test("a repeated preset gets a numbered, case-insensitively unique name", () => {
+  assert.equal(uniquePresetName("Instagram 1:1", []), "Instagram 1:1");
+  assert.equal(uniquePresetName("Instagram 1:1", ["instagram 1:1"]), "Instagram 1:1 (2)");
+  assert.equal(uniquePresetName("Instagram 1:1", ["Instagram 1:1", "Instagram 1:1 (2)"]), "Instagram 1:1 (3)");
+});
