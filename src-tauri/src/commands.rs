@@ -1,62 +1,27 @@
 use tauri::command;
 use crate::image_jobs::run_blocking;
 use std::path::PathBuf;
-use serde::{Serialize, Deserialize};
-use anyhow::Result;
 
-// Placeholder for ImageCropData structure, will be defined in types.ts and mirrored here
-#[derive(Debug, Serialize, Deserialize)]
-pub struct Crop {
-    pub x: u32,
-    pub y: u32,
-    pub width: u32,
-    pub height: u32,
-}
-
-#[derive(Debug, Serialize, Deserialize)]
-pub struct ExportSettings {
-    pub long_edge: u32,
-    pub jpeg_quality: u8,
-}
-
-#[derive(Debug, Serialize, Deserialize)]
-pub struct CropVersion {
-    pub id: String,
-    pub name: String,
-    pub aspect: String,
-    pub crop: Crop,
-    pub export: ExportSettings,
-}
-
-#[derive(Debug, Serialize, Deserialize)]
-pub struct ImageCropData {
-    pub versions: Vec<CropVersion>,
-    pub active_version_id: String,
-}
-
+pub use crate::sidecar::{CropVersion, ImageCropData, LoadedCropData};
+use serde::Serialize;
 
 use std::fs;
 use rayon::prelude::*; // Import for parallel iterators
 
 #[command]
 pub async fn save_crop_data(path: PathBuf, data: ImageCropData) -> Result<(), String> {
-    run_blocking(move || save_crop_data_sync(path, data)).await
+    run_blocking(move || crate::sidecar::save(&path, &data)).await
 }
 
-fn save_crop_data_sync(path: PathBuf, data: ImageCropData) -> Result<(), String> {
-    let json_path = path.with_extension("crop.json");
-    let json_data = serde_json::to_string_pretty(&data)
-        .map_err(|e| format!("Failed to serialize crop data: {}", e))?;
-
-    fs::write(&json_path, json_data)
-        .map_err(|e| format!("Failed to write crop data to file {:?}: {}", json_path, e))?;
-
-    Ok(())
+#[command]
+pub async fn load_crop_data(path: PathBuf) -> Result<LoadedCropData, String> {
+    run_blocking(move || Ok(crate::sidecar::load(&path))).await
 }
 
 use super::image_processing; // Import the image_processing module
 
 #[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct VersionResult {
     pub version_id: String,
     pub version_name: String,
@@ -172,6 +137,7 @@ fn export_one(
 #[cfg(test)]
 mod export_tests {
     use super::*;
+    use crate::sidecar::{Crop, ExportSettings};
 
     fn version(name: &str, width: u32) -> CropVersion {
         CropVersion {

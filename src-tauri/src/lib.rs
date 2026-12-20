@@ -1,6 +1,8 @@
 mod commands;
+mod folder_scan;
 mod image_jobs;
 mod image_processing;
+mod sidecar;
 
 use std::path::PathBuf;
 use std::fs;
@@ -39,6 +41,7 @@ pub fn run() {
             image_jobs::get_image_base64,
             image_jobs::load_folder,
             commands::save_crop_data,
+            commands::load_crop_data,
             commands::export_versions
         ])
         .run(tauri::generate_context!())

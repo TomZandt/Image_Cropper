@@ -18,7 +18,7 @@ const VersionPanel: React.FC = () => {
     if (currentImage) {
       const newVersionId = uuidv4();
       const defaultCrop: Crop = { x: 0, y: 0, width: 100, height: 100 }; // Placeholder
-      const defaultExport: ExportSettings = { long_edge: 1080, jpeg_quality: 90 };
+      const defaultExport: ExportSettings = { longEdge: 1080, jpegQuality: 90 };
       const newVersion: CropVersion = {
         id: newVersionId,
         name: `Version ${currentImage.data.versions.length + 1}`,
@@ -98,8 +98,8 @@ const VersionPanel: React.FC = () => {
             <p className="text-sm text-muted-foreground">Name: {activeVersion.name}</p>
             <p className="text-sm text-muted-foreground">Aspect: {activeVersion.aspect}</p>
             <p className="text-sm text-muted-foreground">Crop: ({activeVersion.crop.x}, {activeVersion.crop.y}, {activeVersion.crop.width}, {activeVersion.crop.height})</p>
-            <p className="text-sm text-muted-foreground">Export Long Edge: {activeVersion.export.long_edge}</p>
-            <p className="text-sm text-muted-foreground">JPEG Quality: {activeVersion.export.jpeg_quality}</p>
+            <p className="text-sm text-muted-foreground">Export Long Edge: {activeVersion.export.longEdge}</p>
+            <p className="text-sm text-muted-foreground">JPEG Quality: {activeVersion.export.jpegQuality}</p>
             {/* More detailed controls for editing crop and export settings would go here */}
           </div>
         )}

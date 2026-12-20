@@ -8,8 +8,8 @@ export interface Crop {
 }
 
 export interface ExportSettings {
-  long_edge: number;
-  jpeg_quality: number;
+  longEdge: number;
+  jpegQuality: number;
 }
 
 export interface CropVersion {
@@ -30,11 +30,30 @@ export interface ImageFile {
   name: string;
   data: ImageCropData;
   thumbnail?: string; // Base64 thumbnail for display
+  originalWidth?: number; // Source pixels
+  originalHeight?: number;
+}
+
+/** Result of the thumbnail call: the preview plus the original size in source pixels. */
+export interface ThumbnailResult {
+  dataUrl: string;
+  originalWidth: number;
+  originalHeight: number;
+}
+
+export interface SkippedEntry {
+  name: string;
+  reason: string;
+}
+
+export interface ScanResult {
+  images: { path: string; name: string }[];
+  skipped: SkippedEntry[];
 }
 
 export interface VersionResult {
-  version_id: string;
-  version_name: string;
+  versionId: string;
+  versionName: string;
   folder: string;
   ok: boolean;
   error: string | null;
