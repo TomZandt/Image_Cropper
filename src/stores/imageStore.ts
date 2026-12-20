@@ -20,6 +20,11 @@ interface ImageStore {
   updateImageCropData: (imagePath: string, newCropData: ImageCropData) => void;
   addCropVersion: (imagePath: string, version: CropVersion) => void;
   updateCropVersion: (imagePath: string, versionId: string, newCrop: Crop, newExport: ExportSettings) => void;
+  updateVersionFields: (
+    imagePath: string,
+    versionId: string,
+    fields: { name?: string; longEdge?: number; jpegQuality?: number }
+  ) => void;
   setActiveVersion: (imagePath: string, versionId: string) => void;
   deleteCropVersion: (imagePath: string, versionId: string) => void;
 }
@@ -88,6 +93,16 @@ export const useImageStore = create<ImageStore>()(
             version.export = newExport;
           }
         }
+      }),
+
+    updateVersionFields: (imagePath, versionId, fields) =>
+      set((state) => {
+        const image = state.images.find((img: ImageFile) => img.path === imagePath);
+        const version = image?.data.versions.find((v: CropVersion) => v.id === versionId);
+        if (!version) return;
+        if (fields.name !== undefined) version.name = fields.name;
+        if (fields.longEdge !== undefined) version.export.longEdge = fields.longEdge;
+        if (fields.jpegQuality !== undefined) version.export.jpegQuality = fields.jpegQuality;
       }),
 
     setActiveVersion: (imagePath, versionId) =>
