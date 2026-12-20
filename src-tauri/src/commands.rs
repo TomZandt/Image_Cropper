@@ -291,9 +291,6 @@ fn write_version_file(
     version: &CropVersion,
     format: image::ImageFormat,
 ) -> Result<(), String> {
-    if version.crop.width == 0 || version.crop.height == 0 {
-        return Err("Crop is empty".to_string());
-    }
     fs::create_dir_all(dir).map_err(|e| format!("Failed to create folder: {e}"))?;
     let job = image_processing::RenderJob {
         crop: &version.crop,

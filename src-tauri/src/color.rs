@@ -13,12 +13,17 @@ pub fn to_srgb(img: DynamicImage, icc: Option<&[u8]>) -> DynamicImage {
     convert(img, &profile)
 }
 
+/// Whether the profile is the standard sRGB one, by its description. A custom profile that only has
+/// "sRGB" somewhere in its name still gets converted.
 fn is_srgb(profile: &ColorProfile) -> bool {
-    profile
+    let name = profile
         .description
         .as_ref()
-        .map(|d| format!("{d:?}").to_lowercase().contains("srgb"))
-        .unwrap_or(false)
+        .map(|d| format!("{d:?}").to_lowercase())
+        .unwrap_or_default();
+    ["iec61966-2.1", "srgb built-in", "\"srgb\""]
+        .iter()
+        .any(|known| name.contains(known))
 }
 
 fn convert(img: DynamicImage, profile: &ColorProfile) -> DynamicImage {

@@ -29,7 +29,8 @@ pub async fn load_folder(path: PathBuf) -> Result<ScanResult, String> {
 
 /// Whether a path is a folder. Used to tell a dropped folder from a dropped file.
 #[tauri::command]
-pub async fn is_folder(path: PathBuf) -> Result<bool, String> {
+pub async fn is_folder(path: String) -> Result<bool, String> {
+    let path = crate::path_codec::decode(&path)?;
     run_blocking(move || Ok(path.is_dir())).await
 }
 
@@ -51,11 +52,12 @@ pub async fn get_thumbnail(path: String, max_dimension: Option<u32>) -> Result<T
 }
 
 fn thumbnail_data_url(path: &Path, max_dimension: Option<u32>) -> Result<Thumbnail, String> {
-    let mut img = open_upright(path).map_err(|e| format!("Failed to open image: {}", e))?;
+    let (mut img, icc) = open_upright(path).map_err(|e| format!("Failed to open image: {}", e))?;
     let (original_width, original_height) = (img.width(), img.height());
     if let Some(max) = max_dimension {
         img = resize_to_long_edge(img, max);
     }
+    let img = crate::color::to_srgb(img, icc.as_deref());
     let format = ImageFormat::from_path(path)
         .map_err(|e| format!("Failed to determine image format: {}", e))?;
     let mut buffer = Cursor::new(Vec::new());
@@ -95,9 +97,17 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let file = write_large_png(dir.path());
         tauri::async_runtime::block_on(async {
-            assert!(is_folder(dir.path().to_path_buf()).await.unwrap());
-            assert!(!is_folder(file).await.unwrap());
-            assert!(!is_folder(dir.path().join("missing")).await.unwrap());
+            assert!(is_folder(dir.path().to_string_lossy().into_owned())
+                .await
+                .unwrap());
+            assert!(!is_folder(file.to_string_lossy().into_owned())
+                .await
+                .unwrap());
+            assert!(
+                !is_folder(dir.path().join("missing").to_string_lossy().into_owned())
+                    .await
+                    .unwrap()
+            );
         });
     }
 

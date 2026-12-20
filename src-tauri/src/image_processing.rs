@@ -34,16 +34,17 @@ fn exif_orientation(path: &Path) -> u32 {
         .unwrap_or(1)
 }
 
-/// Decode an image, convert it to sRGB and apply its EXIF orientation, so every caller
-/// (thumbnail, crop, export) works in the same upright, colour-correct pixel space.
-pub fn open_upright(path: &Path) -> Result<DynamicImage> {
+/// Decode an image and apply its EXIF orientation, so every caller (thumbnail, crop, export)
+/// works in the same upright pixel space. The embedded colour profile comes back too: convert
+/// with `color::to_srgb` after cropping and shrinking, when there are far fewer pixels to touch.
+pub fn open_upright(path: &Path) -> Result<(DynamicImage, Option<Vec<u8>>)> {
     let mut decoder = ImageReader::open(path)?
         .with_guessed_format()?
         .into_decoder()?;
     // A missing or unreadable profile just means "treat as sRGB".
     let icc = decoder.icc_profile().ok().flatten();
-    let img = crate::color::to_srgb(DynamicImage::from_decoder(decoder)?, icc.as_deref());
-    Ok(match exif_orientation(path) {
+    let img = DynamicImage::from_decoder(decoder)?;
+    let upright = match exif_orientation(path) {
         2 => img.fliph(),
         3 => img.rotate180(),
         4 => img.flipv(),
@@ -52,7 +53,8 @@ pub fn open_upright(path: &Path) -> Result<DynamicImage> {
         7 => img.rotate270().fliph(),
         8 => img.rotate270(),
         _ => img,
-    })
+    };
+    Ok((upright, icc))
 }
 
 /// Everything that decides what one exported file looks like.
@@ -78,11 +80,18 @@ pub fn process_and_save_image(
         jpeg_quality,
         ..
     } = **export;
-    let img = open_upright(source_path)?;
+    let (img, icc) = open_upright(source_path)?;
 
-    let cropped_img = img.crop_imm(crop.x, crop.y, crop.width, crop.height);
+    // A crop with no size at all means "the whole picture" (an image never opened in the app has
+    // none yet). A crop with only one side missing is damaged data, not a request.
+    let cropped_img = match (crop.width, crop.height) {
+        (0, 0) => img,
+        (0, _) | (_, 0) => return Err(anyhow!("Crop is empty")),
+        _ => img.crop_imm(crop.x, crop.y, crop.width, crop.height),
+    };
 
-    let resized_img = resize_to_long_edge(cropped_img, long_edge);
+    let resized_img =
+        crate::color::to_srgb(resize_to_long_edge(cropped_img, long_edge), icc.as_deref());
 
     let file = File::create(output_path)?;
 
@@ -187,5 +196,32 @@ mod tests {
         assert_eq!(img.dimensions(), (32, 32));
         let p = img.get_pixel(16, 16);
         assert!(p[2] > 200 && p[0] < 60, "expected blue, got {:?}", p);
+    }
+
+    #[test]
+    fn a_crop_with_no_size_exports_the_whole_picture() {
+        let dir = tempfile::tempdir().unwrap();
+        let src = test_support::write_oriented_jpeg(dir.path(), 1);
+        let out = dir.path().join("whole.png");
+        process_and_save_image(
+            &src,
+            &out,
+            &RenderJob {
+                crop: &Crop {
+                    x: 0,
+                    y: 0,
+                    width: 0,
+                    height: 0,
+                },
+                export: &ExportSettings {
+                    long_edge: 0,
+                    jpeg_quality: 90,
+                    format: None,
+                },
+                format: ImageFormat::Png,
+            },
+        )
+        .unwrap();
+        assert_eq!(image::open(&out).unwrap().dimensions(), (64, 32));
     }
 }
