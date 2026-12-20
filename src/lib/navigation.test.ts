@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { stepIndex, keyToStep, keyToCommand } from "./navigation.ts";
+import { stepIndex, keyToStep, keyToCommand, keyToGuideCycle } from "./navigation.ts";
 
 test("next wraps from the last image to the first", () => {
   assert.equal(stepIndex(2, 3, 1), 0);
@@ -62,4 +62,10 @@ test("Ctrl+Z undoes, Ctrl+Shift+Z and Ctrl+Y redo", () => {
 test("undo and redo are left to a text field while typing in it", () => {
   assert.equal(keyToCommand({ key: "z", ctrlKey: true, target: { tagName: "INPUT" } }), null);
   assert.equal(keyToCommand({ key: "y", ctrlKey: true, target: { tagName: "INPUT" } }), null);
+});
+
+test("G cycles the guide, but not with a modifier or while typing", () => {
+  assert.equal(keyToGuideCycle({ key: "g", target: null }), true);
+  assert.equal(keyToGuideCycle({ key: "g", ctrlKey: true, target: null }), false);
+  assert.equal(keyToGuideCycle({ key: "g", target: { tagName: "INPUT" } }), false);
 });

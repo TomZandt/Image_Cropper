@@ -6,7 +6,7 @@ The original plan has been built, so this page now only tracks where the project
 
 - Folder scan: natural order, hidden and `._` files skipped, skipped files reported, non-UTF-8 names handled.
 - Crop versions stored in source pixels, with a fixed image and a movable crop rectangle.
-- Zoom and pan, rule-of-thirds and golden-ratio grids, aspect presets and lock.
+- Zoom and pan, composition guides (thirds, centre cross, fine grid, diagonals, golden spiral, safe margin), aspect presets and lock, undo and redo.
 - Editable version name, JPEG quality, long edge and output format; version presets (Instagram 1:1, YouTube 16:9).
 - EXIF-upright thumbnails and export.
 - Auto-save of `<image name>.crop.json` sidecars (atomic, `.bak` backup of unreadable ones) and restore on folder open.

@@ -1,9 +1,9 @@
-// Konva lines for the composition grid. Follows the crop rectangle live while it is dragged or resized.
-// The lines are paper-coloured hairlines: the accent never goes over the picture.
+// Konva drawing of the chosen composition guide. Follows the crop rectangle live while it is dragged
+// or resized. The guides are paper-coloured hairlines: the accent never goes over the picture.
 import React from 'react';
-import { Line } from 'react-konva';
+import { Line, Rect as KonvaRect } from 'react-konva';
 import Konva from 'konva';
-import { gridLines, Rect } from '../lib/grid';
+import { guideLines, safeRect, spiralPoints, Rect } from '../lib/grid';
 import { useGridStore } from '../stores/gridStore';
 import { useLiveRect } from '../lib/useLiveRect';
 
@@ -12,24 +12,44 @@ interface Props {
   cropRect: Rect;
 }
 
+// Each guide is drawn twice, a dark line under a pale one, so it shows on both light and dark pictures.
+const PALE = 'rgba(237,237,230,0.85)';
+const DARK = 'rgba(0,0,0,0.5)';
+const common = { strokeScaleEnabled: false, listening: false } as const;
+
 const GridOverlay: React.FC<Props> = ({ rectRef, cropRect }) => {
-  const { thirds, golden } = useGridStore();
+  const { guide, spiralFlip } = useGridStore();
   const live = useLiveRect(rectRef, cropRect);
-  const thirdsCount = thirds ? 4 : 0;
+
+  if (guide === 'off') return null;
+
+  if (guide === 'spiral') {
+    const points = spiralPoints(live, spiralFlip);
+    return (
+      <>
+        <Line points={points} stroke={DARK} strokeWidth={3} lineJoin="round" {...common} />
+        <Line points={points} stroke={PALE} strokeWidth={1.25} lineJoin="round" {...common} />
+      </>
+    );
+  }
+
+  if (guide === 'safe') {
+    const r = safeRect(live);
+    return (
+      <>
+        <KonvaRect {...r} stroke={DARK} strokeWidth={3} {...common} />
+        <KonvaRect {...r} stroke={PALE} dash={[6, 4]} strokeWidth={1} {...common} />
+      </>
+    );
+  }
 
   return (
     <>
-      {gridLines(live, { thirds, golden }).map((l, i) => (
-        <Line
-          key={i}
-          points={[l.x1, l.y1, l.x2, l.y2]}
-          stroke={i < thirdsCount ? 'rgba(237,237,230,0.55)' : 'rgba(237,237,230,0.8)'}
-          // Thirds are solid; golden-ratio lines are dashed so the two can be told apart.
-          dash={i < thirdsCount ? undefined : [6, 4]}
-          strokeWidth={1}
-          strokeScaleEnabled={false}
-          listening={false}
-        />
+      {guideLines(live, guide).map((l, i) => (
+        <React.Fragment key={i}>
+          <Line points={[l.x1, l.y1, l.x2, l.y2]} stroke={DARK} strokeWidth={3} {...common} />
+          <Line points={[l.x1, l.y1, l.x2, l.y2]} stroke={PALE} strokeWidth={1} {...common} />
+        </React.Fragment>
       ))}
     </>
   );

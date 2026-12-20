@@ -45,3 +45,10 @@ export function keyToCommand(e: KeyLike): ShortcutCommand | null {
   }
   return null;
 }
+
+/** The G key steps to the next composition guide. Ignored with a modifier or while typing. */
+export function keyToGuideCycle(e: KeyLike): boolean {
+  if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return false;
+  if (e.target && (TYPING_TAGS.has(e.target.tagName ?? "") || e.target.isContentEditable)) return false;
+  return e.key.toLowerCase() === "g";
+}

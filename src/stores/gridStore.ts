@@ -1,12 +1,20 @@
 import { create } from 'zustand';
-import { GridOptions } from '../lib/grid';
+import { GuideKind, nextGuide, SPIRAL_FLIPS } from '../lib/grid';
 
-interface GridState extends GridOptions {
-  toggle: (key: keyof GridOptions) => void;
+interface GuideState {
+  /** One composition guide at a time, like Lightroom: more at once is just clutter. */
+  guide: GuideKind;
+  /** Which of the four ways the golden spiral faces. */
+  spiralFlip: number;
+  setGuide: (guide: GuideKind) => void;
+  cycleGuide: () => void;
+  flipSpiral: () => void;
 }
 
-export const useGridStore = create<GridState>((set) => ({
-  thirds: false,
-  golden: false,
-  toggle: (key) => set((s) => ({ [key]: !s[key] }) as Partial<GridState>),
+export const useGridStore = create<GuideState>((set) => ({
+  guide: 'off',
+  spiralFlip: 0,
+  setGuide: (guide) => set({ guide }),
+  cycleGuide: () => set((s) => ({ guide: nextGuide(s.guide) })),
+  flipSpiral: () => set((s) => ({ spiralFlip: (s.spiralFlip + 1) % SPIRAL_FLIPS })),
 }));

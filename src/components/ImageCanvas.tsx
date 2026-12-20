@@ -10,7 +10,7 @@ import { ImageFile } from '../types';
 import { applyAspect, ASPECT_PRESETS, aspectRatio, centeredView, clampToBounds, fitToContainer, sourceToView, viewToSource, zoomAt, MIN_ZOOM, MAX_ZOOM, ViewTransform } from '../lib/crop';
 import { Button } from './ui/button';
 import GridOverlay from './GridOverlay';
-import GridToggles from './GridToggles';
+import GuidePicker from './GuidePicker';
 import CropShade from './CropShade';
 import { Chip } from './ui/chip';
 import { fitCrop } from '../lib/presets';
@@ -120,7 +120,7 @@ const ImageCanvas: React.FC = () => {
                 </Chip>
               ))}
             </div>
-            <GridToggles />
+            <GuidePicker />
           </>
         ) : (
           <span className="text-xs text-smoke">Crop tools appear when an image is open.</span>
