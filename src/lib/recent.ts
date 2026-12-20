@@ -17,6 +17,7 @@ export function parentDir(path: string): string | null {
   if (cut < 0) return null;
   const parent = trimmed.slice(0, cut);
   if (parent === "") return trimmed.startsWith("/") ? "/" : null;
+  if (/^\\\\[^\\]*$/.test(parent)) return null; // a network share root has no parent folder to open
   return /^[A-Za-z]:$/.test(parent) ? `${parent}\\` : parent;
 }
 

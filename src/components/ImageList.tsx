@@ -47,6 +47,7 @@ const ImageList: React.FC = () => {
                 <button
                   type="button"
                   aria-current={on}
+                  aria-label={`${image.name}, ${image.data.versions.length} ${image.data.versions.length === 1 ? 'version' : 'versions'}${isCropped(image) ? ', cropped' : ''}`}
                   data-marquee-host
                   onClick={() => setCurrentImageIndex(index)}
                   className={`flex w-full flex-col gap-1 border-b-2 p-1.5 text-left transition-colors ${

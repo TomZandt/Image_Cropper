@@ -32,3 +32,8 @@ test("folderLabel is the last part of the path", () => {
   assert.equal(folderLabel("C:\\Users\\tom\\Shoot\\"), "Shoot");
   assert.equal(folderLabel("/"), "/");
 });
+
+test("a network share root has no parent to start a dialog in", () => {
+  assert.equal(parentDir("\\\\server\\share"), null);
+  assert.equal(parentDir("\\\\server\\share\\Shoot"), "\\\\server\\share");
+});

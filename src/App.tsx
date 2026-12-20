@@ -10,6 +10,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { useDropFolder } from "./lib/useDropFolder";
 import type { ThumbnailResult } from "./types";
 import { createAutosaver } from "./lib/autosave";
+import { isQuiet, markQuiet } from "./lib/quiet";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 
 // Longest edge, in pixels, of the stage preview and of the rail thumbnails.
@@ -38,7 +39,7 @@ function App() {
       if (state.images === prev.images || state.folderGeneration !== prev.folderGeneration) return;
       const before = new Map(prev.images.map((img) => [img.path, img.data]));
       for (const img of state.images) {
-        if (before.has(img.path) && before.get(img.path) !== img.data) {
+        if (before.has(img.path) && before.get(img.path) !== img.data && !isQuiet(img.data)) {
           state.setSaveState("pending");
           autosaver.schedule(img.path, img.data);
         }
@@ -121,7 +122,7 @@ function App() {
       }
       return v;
     });
-    if (changed) updateImageCropData(currentImage.path, { ...currentImage.data, versions });
+    if (changed) updateImageCropData(currentImage.path, markQuiet({ ...currentImage.data, versions }));
   }, [currentImage, updateImageCropData]);
 
   return (

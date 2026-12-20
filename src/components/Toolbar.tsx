@@ -15,7 +15,8 @@ const Toolbar: React.FC = () => {
 
   const openFolder = useOpenFolder();
   // One long job at a time: the buttons say what is running and stay off until it finishes.
-  const [busy, setBusy] = useState<'open' | 'export' | null>(null);
+  const busy = useImageStore((s) => s.busy);
+  const setBusy = useImageStore((s) => s.setBusy);
   const run = async (kind: 'open' | 'export', job: () => Promise<void>) => {
     if (busy) return;
     setBusy(kind);
@@ -39,7 +40,9 @@ const Toolbar: React.FC = () => {
   };
 
   const exportCurrent = async () => {
-    const currentImage = currentImageIndex !== null ? images[currentImageIndex] : undefined;
+    // Read the store now, not the values from the last render: a field that was being edited has just committed.
+    const { images: latest, currentImageIndex: index } = useImageStore.getState();
+    const currentImage = index !== null ? latest[index] : undefined;
     if (!currentImage) return;
     try {
       const outputDir = await pickExportFolder();
@@ -60,6 +63,7 @@ const Toolbar: React.FC = () => {
 
   // Export All: every image, every version, into a folder the user picks (Downloads by default).
   const exportEverything = async () => {
+    const images = useImageStore.getState().images;
     if (images.length === 0) return;
     try {
       const outputDir = await pickExportFolder();
@@ -92,6 +96,8 @@ const Toolbar: React.FC = () => {
       const command = keyToCommand(e as unknown as Parameters<typeof keyToCommand>[0]);
       if (command) {
         e.preventDefault();
+        // Let a field being typed in commit its value first, so the action sees it.
+        if (command === 'export' || command === 'exportAll') (document.activeElement as HTMLElement | null)?.blur?.();
         if (command === 'open') void handleOpenFolder();
         else if (command === 'export' && canExport) void handleExport();
         else if (command === 'exportAll' && images.length > 0) void handleExportAll();

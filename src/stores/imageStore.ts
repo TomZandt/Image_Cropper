@@ -20,6 +20,9 @@ interface ImageStore {
   addNotice: (message: string) => void;
   clearNotices: () => void;
 
+  /** The long job running now, so a drop or a shortcut cannot start another mid-way. */
+  busy: 'open' | 'export' | null;
+  setBusy: (busy: 'open' | 'export' | null) => void;
   /** Whether the latest edits have reached the disk. */
   saveState: 'idle' | 'pending' | 'saved' | 'error';
   setSaveState: (state: 'idle' | 'pending' | 'saved' | 'error') => void;
@@ -66,6 +69,11 @@ export const useImageStore = create<ImageStore>()(
     notices: [],
     folderMessage: null,
     history: {},
+    busy: null,
+    setBusy: (busy) =>
+      set((state) => {
+        state.busy = busy;
+      }),
     saveState: 'idle',
     setSaveState: (saveState) =>
       set((state) => {
@@ -117,7 +125,6 @@ export const useImageStore = create<ImageStore>()(
         state.images = images;
         state.folderGeneration += 1;
         state.history = {};
-        state.saveState = 'idle';
         state.currentImageIndex = images.length > 0 ? 0 : null;
       }),
 
@@ -164,6 +171,13 @@ export const useImageStore = create<ImageStore>()(
         const image = state.images.find((img: ImageFile) => img.path === imagePath);
         const version = image?.data.versions.find((v: CropVersion) => v.id === versionId);
         if (!image || !version) return;
+        const e = version.export;
+        const unchanged =
+          (fields.name === undefined || fields.name === version.name) &&
+          (fields.longEdge === undefined || fields.longEdge === e.longEdge) &&
+          (fields.jpegQuality === undefined || fields.jpegQuality === e.jpegQuality) &&
+          (fields.format === undefined || (fields.format ?? undefined) === e.format);
+        if (unchanged) return; // tabbing through a field must not add an undo step or rewrite the file
         remember(state, image);
         if (fields.name !== undefined) version.name = fields.name;
         if (fields.longEdge !== undefined) version.export.longEdge = fields.longEdge;
