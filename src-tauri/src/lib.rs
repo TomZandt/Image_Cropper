@@ -33,7 +33,8 @@ pub fn run() {
             commands::save_crop_data,
             commands::load_crop_data,
             commands::export_versions,
-            commands::export_all
+            commands::export_all,
+            commands::plan_export
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

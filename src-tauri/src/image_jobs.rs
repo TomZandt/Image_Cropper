@@ -172,6 +172,7 @@ mod tests {
                     versions,
                 }],
                 out,
+                None,
             ));
             let listed = load_folder(folder).await.unwrap();
             assert_eq!(listed.images.len(), 2);

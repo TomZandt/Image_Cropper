@@ -88,19 +88,21 @@ pub async fn export_versions(
     image_path: String,
     versions: Vec<CropVersion>,
     output_dir: PathBuf,
+    layout: Option<ExportLayout>,
 ) -> Result<Vec<VersionResult>, String> {
     let image = ImageExport {
         path: crate::path_codec::decode(&image_path)?,
         versions,
     };
-    run_blocking(move || export_versions_sync(image, output_dir)).await
+    run_blocking(move || export_versions_sync(image, output_dir, layout.unwrap_or_default())).await
 }
 
 fn export_versions_sync(
     image: ImageExport,
     output_dir: PathBuf,
+    layout: ExportLayout,
 ) -> Result<Vec<VersionResult>, String> {
-    export_versions_tracked(image, &output_dir, &mut HashSet::new())
+    export_versions_tracked(image, &output_dir, layout, &mut HashSet::new())
 }
 
 fn create_output_dir(output_dir: &std::path::Path) -> Result<(), String> {
@@ -136,12 +138,77 @@ impl VersionResult {
     }
 }
 
+/// How exported files are arranged under the destination folder.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ExportLayout {
+    /// A folder per version, holding files that keep the original names: `Square/IMG_1.jpg`.
+    #[default]
+    Folders,
+    /// One folder, with the version in the file name: `IMG_1 - Square.jpg`.
+    Together,
+}
+
+/// One file an export will write, worked out before anything is written.
+struct Planned<'a> {
+    version: &'a CropVersion,
+    /// Folder under the destination; empty when the layout is `Together`.
+    folder: String,
+    name: Result<(String, image::ImageFormat), String>,
+}
+
+/// Decide every output name for one image, sequentially, so parallel writes cannot collide.
+fn plan_image<'a>(
+    file_name: &std::ffi::OsStr,
+    versions: &'a [CropVersion],
+    layout: ExportLayout,
+    used: &mut HashSet<(String, String)>,
+) -> Vec<Planned<'a>> {
+    let labels = safe_unique_names(versions.iter().map(|v| v.name.as_str()));
+    versions
+        .iter()
+        .zip(labels)
+        .map(|(version, label)| {
+            let folder = match layout {
+                ExportLayout::Folders => label.clone(),
+                ExportLayout::Together => String::new(),
+            };
+            let name =
+                output_name_and_format(file_name, version.export.format).map(|(name, format)| {
+                    let name = name.to_string_lossy().into_owned();
+                    let name = match layout {
+                        ExportLayout::Folders => name,
+                        ExportLayout::Together => {
+                            let path = std::path::Path::new(&name);
+                            let stem = path
+                                .file_stem()
+                                .map(|s| s.to_string_lossy().into_owned())
+                                .unwrap_or_default();
+                            let ext = path
+                                .extension()
+                                .map(|e| format!(".{}", e.to_string_lossy()))
+                                .unwrap_or_default();
+                            format!("{stem} - {label}{ext}")
+                        }
+                    };
+                    (unique_file_name(&name, &folder, used), format)
+                });
+            Planned {
+                version,
+                folder,
+                name,
+            }
+        })
+        .collect()
+}
+
 /// Export one image's versions. `used` holds the lower-cased
 /// (folder, file name) pairs already written in this batch, so files from
 /// different images that would land on the same path get a numeric suffix.
 fn export_versions_tracked(
     image: ImageExport,
     output_dir: &std::path::Path,
+    layout: ExportLayout,
     used: &mut HashSet<(String, String)>,
 ) -> Result<Vec<VersionResult>, String> {
     create_output_dir(output_dir)?;
@@ -154,38 +221,34 @@ fn export_versions_tracked(
         .file_name()
         .ok_or_else(|| "Invalid image path".to_string())?
         .to_owned();
-    let folders = safe_unique_names(versions.iter().map(|v| v.name.as_str()));
-
-    // Decide every output name up front (sequentially) so parallel writes can't collide.
-    let planned: Vec<_> = versions
-        .iter()
-        .zip(folders)
-        .map(|(version, folder)| {
-            let named =
-                output_name_and_format(&file_name, version.export.format).map(|(name, format)| {
-                    let name = unique_file_name(&name.to_string_lossy(), &folder, used);
-                    (name, format)
-                });
-            (version, folder, named)
-        })
-        .collect();
+    let planned = plan_image(&file_name, &versions, layout, used);
 
     Ok(planned
         .into_par_iter()
-        .map(|(version, folder, named)| match named {
-            Ok((name, format)) => {
-                let dir = output_dir.join(&folder);
-                let target = dir.join(&name);
-                let outcome = write_version_file(&image_path, &dir, &target, version, format);
-                VersionResult::new(
-                    version,
-                    folder,
-                    target.to_string_lossy().into_owned(),
-                    outcome,
-                )
-            }
-            Err(e) => VersionResult::new(version, folder, String::new(), Err(e)),
-        })
+        .map(
+            |Planned {
+                 version,
+                 folder,
+                 name: named,
+             }| match named {
+                Ok((name, format)) => {
+                    let dir = if folder.is_empty() {
+                        output_dir.to_path_buf()
+                    } else {
+                        output_dir.join(&folder)
+                    };
+                    let target = dir.join(&name);
+                    let outcome = write_version_file(&image_path, &dir, &target, version, format);
+                    VersionResult::new(
+                        version,
+                        folder,
+                        target.to_string_lossy().into_owned(),
+                        outcome,
+                    )
+                }
+                Err(e) => VersionResult::new(version, folder, String::new(), Err(e)),
+            },
+        )
         .collect())
 }
 
@@ -233,13 +296,15 @@ pub struct ImageResult {
 pub async fn export_all(
     images: Vec<ImageExport>,
     output_dir: PathBuf,
+    layout: Option<ExportLayout>,
 ) -> Result<Vec<ImageResult>, String> {
-    run_blocking(move || export_all_sync(images, output_dir)).await
+    run_blocking(move || export_all_sync(images, output_dir, layout.unwrap_or_default())).await
 }
 
 fn export_all_sync(
     images: Vec<ImageExport>,
     output_dir: PathBuf,
+    layout: ExportLayout,
 ) -> Result<Vec<ImageResult>, String> {
     create_output_dir(&output_dir)?;
     let mut used = HashSet::new();
@@ -248,8 +313,8 @@ fn export_all_sync(
         .map(|image| {
             let path = image.path.clone();
             let versions = image.versions.clone();
-            let results =
-                export_versions_tracked(image, &output_dir, &mut used).unwrap_or_else(|e| {
+            let results = export_versions_tracked(image, &output_dir, layout, &mut used)
+                .unwrap_or_else(|e| {
                     versions
                         .iter()
                         .map(|v| VersionResult::failed(v, &e))
@@ -258,6 +323,68 @@ fn export_all_sync(
             ImageResult { path, results }
         })
         .collect())
+}
+
+/// A file an export would write, for showing the user before they commit.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PlannedFile {
+    pub version_id: String,
+    /// Where it lands under the destination, with `/` between folder and file name.
+    pub relative_path: String,
+    /// Whether a file is already there, which the export would replace.
+    pub exists: bool,
+}
+
+/// Work out the files an export would write, without writing any.
+#[command]
+pub async fn plan_export(
+    images: Vec<ImageExport>,
+    output_dir: PathBuf,
+    layout: Option<ExportLayout>,
+) -> Result<Vec<PlannedFile>, String> {
+    run_blocking(move || {
+        Ok(plan_export_sync(
+            &images,
+            &output_dir,
+            layout.unwrap_or_default(),
+        ))
+    })
+    .await
+}
+
+fn plan_export_sync(
+    images: &[ImageExport],
+    output_dir: &std::path::Path,
+    layout: ExportLayout,
+) -> Vec<PlannedFile> {
+    let mut used = HashSet::new();
+    let mut files = Vec::new();
+    for image in images {
+        let Some(file_name) = image.path.file_name() else {
+            continue;
+        };
+        for planned in plan_image(file_name, &image.versions, layout, &mut used) {
+            let Ok((name, _)) = planned.name else {
+                continue;
+            };
+            let dir = if planned.folder.is_empty() {
+                output_dir.to_path_buf()
+            } else {
+                output_dir.join(&planned.folder)
+            };
+            files.push(PlannedFile {
+                version_id: planned.version.id.clone(),
+                relative_path: if planned.folder.is_empty() {
+                    name.clone()
+                } else {
+                    format!("{}/{}", planned.folder, name)
+                },
+                exists: dir.join(&name).exists(),
+            });
+        }
+    }
+    files
 }
 
 /// File name for the exported image: the source name, with the extension
@@ -352,6 +479,7 @@ mod export_tests {
                 versions,
             },
             out.clone(),
+            ExportLayout::Folders,
         )
         .unwrap();
         (dir, out, res)
@@ -425,6 +553,7 @@ mod export_tests {
                 versions,
             },
             out.clone(),
+            ExportLayout::Folders,
         )
         .unwrap();
         assert_eq!(res.len(), 3);
@@ -448,6 +577,7 @@ mod export_tests {
                 versions,
             },
             out.clone(),
+            ExportLayout::Folders,
         )
         .unwrap();
         assert!(res.iter().all(|r| r.ok), "{res:?}");
@@ -473,6 +603,7 @@ mod export_tests {
                 versions: vec![crop_version("J", 25, 2, Some(OutputFormat::Jpeg))],
             },
             out.clone(),
+            ExportLayout::Folders,
         )
         .unwrap();
         assert!(res[0].ok, "{res:?}");
@@ -498,6 +629,7 @@ mod export_tests {
                 versions: vec![crop_version("P", 0, 0, Some(OutputFormat::Png))],
             },
             out.clone(),
+            ExportLayout::Folders,
         )
         .unwrap();
         assert!(res[0].ok, "{res:?}");
@@ -528,7 +660,7 @@ mod export_tests {
                 versions: vec![crop_version("V1", 0, 0, None)],
             },
         ];
-        let res = export_all_sync(jobs, out.clone()).unwrap();
+        let res = export_all_sync(jobs, out.clone(), ExportLayout::Folders).unwrap();
         assert_eq!(res.len(), 3);
         assert!(res[0].results.iter().all(|r| r.ok));
         assert!(res[1].results.iter().all(|r| !r.ok));
@@ -554,6 +686,7 @@ mod export_tests {
         let res = export_all_sync(
             vec![jobs(a_png.clone()), jobs(upper), jobs(a_png)],
             out.clone(),
+            ExportLayout::Folders,
         )
         .unwrap();
         assert!(
@@ -600,6 +733,62 @@ mod export_tests {
                 .map(|n| n.as_str().unwrap())
                 .collect();
             assert_eq!(safe_unique_names(names.into_iter()), expected);
+        }
+    }
+
+    #[test]
+    fn together_puts_every_file_in_one_folder_with_the_version_in_its_name() {
+        let dir = tempfile::tempdir().unwrap();
+        let src = quadrant_png(dir.path(), "photo.png", false);
+        let out = dir.path().join("out");
+        let versions = vec![
+            crop_version("Square", 0, 0, None),
+            crop_version("Story", 0, 0, None),
+        ];
+        let res = export_versions_sync(
+            ImageExport {
+                path: src,
+                versions,
+            },
+            out.clone(),
+            ExportLayout::Together,
+        )
+        .unwrap();
+        assert!(res.iter().all(|r| r.ok), "{res:?}");
+        assert!(out.join("photo - Square.png").is_file());
+        assert!(out.join("photo - Story.png").is_file());
+        assert_eq!(
+            std::fs::read_dir(&out).unwrap().count(),
+            2,
+            "no sub folders"
+        );
+        assert!(res.iter().all(|r| r.folder.is_empty()));
+    }
+
+    #[test]
+    fn the_plan_matches_what_is_written_and_flags_files_that_would_be_replaced() {
+        let dir = tempfile::tempdir().unwrap();
+        let src = quadrant_png(dir.path(), "photo.png", false);
+        let out = dir.path().join("out");
+        let versions = vec![
+            crop_version("Square", 0, 0, None),
+            crop_version("Story", 0, 0, None),
+        ];
+        let image = || ImageExport {
+            path: src.clone(),
+            versions: versions.clone(),
+        };
+
+        let before = plan_export_sync(&[image()], &out, ExportLayout::Folders);
+        let paths: Vec<_> = before.iter().map(|f| f.relative_path.as_str()).collect();
+        assert_eq!(paths, ["Square/photo.png", "Story/photo.png"]);
+        assert!(before.iter().all(|f| !f.exists));
+
+        export_versions_sync(image(), out.clone(), ExportLayout::Folders).unwrap();
+        let after = plan_export_sync(&[image()], &out, ExportLayout::Folders);
+        assert!(after.iter().all(|f| f.exists));
+        for f in &after {
+            assert!(out.join(&f.relative_path).is_file());
         }
     }
 }
