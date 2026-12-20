@@ -11,15 +11,19 @@ import { applyAspect, ASPECT_PRESETS, aspectRatio, centeredView, clampToBounds, 
 import { Button } from './ui/button';
 import GridOverlay from './GridOverlay';
 import GridToggles from './GridToggles';
+import CropShade from './CropShade';
+import { Chip } from './ui/chip';
+import { useOpenFolder } from '../lib/useOpenFolder';
 
 const MIN_SIZE = 5; // view pixels
 
 const ImageCanvas: React.FC = () => {
   const { images, currentImageIndex, setActiveCrop } = useImageStore();
+  const openFolder = useOpenFolder();
   const imageFile: ImageFile | undefined =
     currentImageIndex !== null ? images[currentImageIndex] : undefined;
 
-  const [image] = useImage(imageFile?.thumbnail || '');
+  const [image] = useImage(imageFile?.preview || imageFile?.thumbnail || '');
   const containerRef = useRef<HTMLDivElement | null>(null);
   const rectRef = useRef<Konva.Rect | null>(null);
   const trRef = useRef<Konva.Transformer | null>(null);
@@ -72,7 +76,8 @@ const ImageCanvas: React.FC = () => {
       trRef.current.nodes([rectRef.current]);
       trRef.current.getLayer()?.batchDraw();
     }
-  }, [cropRect !== null, imageFile?.path, activeVersion?.id]);
+  // The stage only mounts once the image has loaded, so attach again when it arrives.
+  }, [cropRect !== null, image !== undefined, imageFile?.path, activeVersion?.id]);
 
   const aspect = activeVersion?.aspect ?? 'Freeform';
   const ratio = aspectRatio(aspect);
@@ -100,104 +105,120 @@ const ImageCanvas: React.FC = () => {
   };
 
   return (
-    <div className="flex-1 min-w-0 bg-gray-900 flex flex-col overflow-hidden">
-    {imageFile && cropRect && (
-      <div className="flex gap-2 p-2" role="group" aria-label="Aspect ratio">
-        {ASPECT_PRESETS.map((a) => (
-          <button
-            key={a}
-            type="button"
-            aria-pressed={a === aspect}
-            onClick={() => commit(a)}
-            className={`px-2 py-1 text-sm rounded ${a === aspect ? 'bg-white text-black' : 'bg-gray-700 text-white'}`}
-          >
-            {a}
-          </button>
-        ))}
+    <main className="flex min-w-0 flex-1 flex-col bg-stage">
+      <div className="flex min-h-9 shrink-0 flex-wrap items-center gap-x-4 gap-y-1.5 border-b border-line bg-panel px-3 py-1.5">
+        {imageFile && cropRect ? (
+          <>
+            <div className="flex items-center gap-1" role="group" aria-label="Aspect ratio">
+              {ASPECT_PRESETS.map((a) => (
+                <Chip key={a} on={a === aspect} onClick={() => commit(a)}>
+                  {a}
+                </Chip>
+              ))}
+            </div>
+            <GridToggles />
+            <div className="ml-auto flex items-center gap-3 text-xs text-smoke">
+              <span aria-label="Zoom">{Math.round(t.zoom * 100)}%</span>
+              <Button variant="ghost" size="sm" onClick={resetView}>
+                Reset view
+              </Button>
+            </div>
+          </>
+        ) : (
+          <span className="text-xs text-smoke">Crop tools appear when an image is open.</span>
+        )}
       </div>
-    )}
-    <div ref={containerRef} className="relative flex-1 min-w-0 min-h-0 overflow-hidden">
-      {!imageFile || !image || !cropRect ? (
-        <div className="text-gray-400">Select an image to start cropping.</div>
-      ) : (
-        <>
-        <GridToggles />
-        <Button
-          variant="secondary"
-          size="sm"
-          className="absolute right-2 top-2 z-10"
-          onClick={resetView}
-        >
-          Reset view
-        </Button>
-        <Stage
-          width={container.width}
-          height={container.height}
-          x={t.x}
-          y={t.y}
-          scaleX={t.zoom}
-          scaleY={t.zoom}
-          draggable
-          onWheel={handleWheel}
-          onDragEnd={(e) => {
-            if (e.target === e.target.getStage()) setTransform({ ...t, x: e.target.x(), y: e.target.y() });
-          }}
-        >
-          <Layer>
-            <Image image={image} x={0} y={0} width={view.width} height={view.height} />
-            <Rect
-              ref={rectRef}
-              x={cropRect.x}
-              y={cropRect.y}
-              width={cropRect.width}
-              height={cropRect.height}
-              stroke="red"
-              strokeWidth={2}
-              strokeScaleEnabled={false}
-              dash={[10, 5]}
-              draggable
-              onDragMove={(e) => {
-                // Local (zoom-independent) coordinates, so zoom/pan never matter here.
-                const n = e.target;
-                n.position({
-                  x: Math.min(Math.max(n.x(), 0), view.width - n.width() * n.scaleX()),
-                  y: Math.min(Math.max(n.y(), 0), view.height - n.height() * n.scaleY()),
-                });
-              }}
-              onDragEnd={(e) => {
-                e.cancelBubble = true; // do not pan the stage
-                commit();
-              }}
-              onTransformEnd={() => commit()}
-            />
-            <GridOverlay rectRef={rectRef} cropRect={cropRect} />
-            <Transformer
-              ref={trRef}
-              rotateEnabled={false}
-              flipEnabled={false}
-              keepRatio={ratio !== null}
-              enabledAnchors={
-                ratio !== null
-                  ? ['top-left', 'top-right', 'bottom-left', 'bottom-right']
-                  : undefined
-              }
-              boundBoxFunc={(oldBox, newBox) => {
-                // boxes are in screen space; convert to local to compare with the image
-                const lx = (newBox.x - t.x) / t.zoom;
-                const ly = (newBox.y - t.y) / t.zoom;
-                const lw = newBox.width / t.zoom;
-                const lh = newBox.height / t.zoom;
-                const outside = lx < -0.5 || ly < -0.5 || lx + lw > view.width + 0.5 || ly + lh > view.height + 0.5;
-                if (outside || lw < MIN_SIZE || lh < MIN_SIZE) return oldBox;
-                return newBox;
-              }}
-            />
-          </Layer>
-        </Stage>
-        </>
-      )}
-    </div>
-    </div>
+      <div ref={containerRef} className="relative min-h-0 min-w-0 flex-1 overflow-hidden p-6">
+        {!imageFile || !image || !cropRect ? (
+          <div className="flex h-full flex-col items-center justify-center gap-2 text-center">
+            <p className="font-display text-3xl uppercase tracking-wide text-paper/90">
+              {images.length === 0 ? 'Open a folder' : 'Select an image'}
+            </p>
+            <p className="max-w-xs text-xs leading-relaxed text-smoke">
+              {images.length === 0
+                ? 'Choose a folder of JPEG or PNG photos. Your crops are saved next to each image.'
+                : 'Pick an image on the left to start cropping.'}
+            </p>
+            {images.length === 0 && (
+              <Button className="mt-4" variant="outline" onClick={openFolder}>
+                Open folder
+              </Button>
+            )}
+          </div>
+        ) : (
+          <Stage
+            width={container.width}
+            height={container.height}
+            x={t.x}
+            y={t.y}
+            scaleX={t.zoom}
+            scaleY={t.zoom}
+            draggable
+            onWheel={handleWheel}
+            onDragEnd={(e) => {
+              if (e.target === e.target.getStage()) setTransform({ ...t, x: e.target.x(), y: e.target.y() });
+            }}
+          >
+            <Layer>
+              <Image image={image} x={0} y={0} width={view.width} height={view.height} />
+              <CropShade rectRef={rectRef} cropRect={cropRect} view={view} />
+              <Rect
+                ref={rectRef}
+                x={cropRect.x}
+                y={cropRect.y}
+                width={cropRect.width}
+                height={cropRect.height}
+                stroke="#edede6"
+                strokeWidth={1}
+                strokeScaleEnabled={false}
+                draggable
+                onDragMove={(e) => {
+                  // Local (zoom-independent) coordinates, so zoom/pan never matter here.
+                  const n = e.target;
+                  n.position({
+                    x: Math.min(Math.max(n.x(), 0), view.width - n.width() * n.scaleX()),
+                    y: Math.min(Math.max(n.y(), 0), view.height - n.height() * n.scaleY()),
+                  });
+                }}
+                onDragEnd={(e) => {
+                  e.cancelBubble = true; // do not pan the stage
+                  commit();
+                }}
+                onTransformEnd={() => commit()}
+              />
+              <GridOverlay rectRef={rectRef} cropRect={cropRect} />
+              <Transformer
+                ref={trRef}
+                rotateEnabled={false}
+                flipEnabled={false}
+                borderEnabled={false}
+                anchorSize={9}
+                anchorCornerRadius={0}
+                anchorFill="#edede6"
+                anchorStroke="#000000"
+                anchorStrokeWidth={1}
+                keepRatio={ratio !== null}
+                enabledAnchors={
+                  ratio !== null
+                    ? ['top-left', 'top-right', 'bottom-left', 'bottom-right']
+                    : undefined
+                }
+                boundBoxFunc={(oldBox, newBox) => {
+                  // boxes are in screen space; convert to local to compare with the image
+                  const lx = (newBox.x - t.x) / t.zoom;
+                  const ly = (newBox.y - t.y) / t.zoom;
+                  const lw = newBox.width / t.zoom;
+                  const lh = newBox.height / t.zoom;
+                  const outside = lx < -0.5 || ly < -0.5 || lx + lw > view.width + 0.5 || ly + lh > view.height + 0.5;
+                  if (outside || lw < MIN_SIZE || lh < MIN_SIZE) return oldBox;
+                  return newBox;
+                }}
+              />
+            </Layer>
+          </Stage>
+        )}
+      </div>
+    </main>
   );
 };
 

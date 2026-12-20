@@ -33,6 +33,7 @@ interface ImageStore {
   deleteCropVersion: (imagePath: string, versionId: string) => void;
   setActiveCrop: (imagePath: string, crop: Crop, aspect?: string) => void;
   setImageThumbnail: (imagePath: string, dataUrl: string, width: number, height: number) => void;
+  setImagePreview: (imagePath: string, dataUrl: string, width: number, height: number) => void;
 }
 
 const findImage = (images: ImageFile[], path: string) => images.find((img) => img.path === path);
@@ -156,6 +157,15 @@ export const useImageStore = create<ImageStore>()(
         const image = findImage(state.images, imagePath);
         if (image) {
           image.thumbnail = dataUrl;
+          image.originalWidth = width;
+          image.originalHeight = height;
+        }
+      }),
+    setImagePreview: (imagePath, dataUrl, width, height) =>
+      set((state) => {
+        const image = findImage(state.images, imagePath);
+        if (image) {
+          image.preview = dataUrl;
           image.originalWidth = width;
           image.originalHeight = height;
         }

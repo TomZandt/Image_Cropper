@@ -30,7 +30,10 @@ export interface ImageFile {
   path: string;
   name: string;
   data: ImageCropData;
+  /** Small image for the thumbnail rail. */
   thumbnail?: string;
+  /** Larger image shown on the stage, so the crop is judged on a sharp picture. */
+  preview?: string;
   originalWidth?: number;
   originalHeight?: number;
 }

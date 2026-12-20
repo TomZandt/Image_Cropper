@@ -11,6 +11,10 @@ import type { ThumbnailResult } from "./types";
 import { createAutosaver } from "./lib/autosave";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 
+// Longest edge, in pixels, of the stage preview and of the rail thumbnails.
+const PREVIEW_EDGE = 1600;
+const THUMB_EDGE = 160;
+
 const autosaver = createAutosaver({
   delayMs: 500,
   save: (path, data) => invoke<void>("save_crop_data", { path, data }),
@@ -19,7 +23,7 @@ const autosaver = createAutosaver({
 });
 
 function App() {
-  const { images, currentImageIndex, updateImageCropData, setImageThumbnail } = useImageStore();
+  const { images, currentImageIndex, updateImageCropData, setImageThumbnail, setImagePreview } = useImageStore();
   const currentImage = currentImageIndex !== null ? images[currentImageIndex] : undefined;
 
   // Auto-save: when an image's crop data changes (not when a folder is loaded), save it next to the image
@@ -61,22 +65,40 @@ function App() {
     };
   }, []);
 
+  // The image being edited gets a sharp preview for the stage.
   useEffect(() => {
-    async function loadThumbnail() {
-      if (currentImage && !currentImage.thumbnail) {
+    if (!currentImage || currentImage.preview) return;
+    let cancelled = false;
+    invoke<ThumbnailResult>("get_thumbnail", { path: currentImage.path, maxDimension: PREVIEW_EDGE })
+      .then((r) => {
+        if (!cancelled) setImagePreview(currentImage.path, r.dataUrl, r.originalWidth, r.originalHeight);
+      })
+      .catch((error) => console.error("Failed to load preview:", error));
+    return () => {
+      cancelled = true;
+    };
+  }, [currentImage?.path, currentImage?.preview, setImagePreview]);
+
+  // Every image gets a small thumbnail for the rail, one at a time so the window stays responsive.
+  const folderGeneration = useImageStore((s) => s.folderGeneration);
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      for (const img of useImageStore.getState().images) {
+        if (cancelled) return;
+        if (img.thumbnail) continue;
         try {
-          const thumb = await invoke<ThumbnailResult>("get_thumbnail", {
-            path: currentImage.path,
-            maxDimension: 200,
-          });
-          setImageThumbnail(currentImage.path, thumb.dataUrl, thumb.originalWidth, thumb.originalHeight);
+          const r = await invoke<ThumbnailResult>("get_thumbnail", { path: img.path, maxDimension: THUMB_EDGE });
+          if (!cancelled) setImageThumbnail(img.path, r.dataUrl, r.originalWidth, r.originalHeight);
         } catch (error) {
           console.error("Failed to load thumbnail:", error);
         }
       }
-    }
-    loadThumbnail();
-  }, [currentImage, setImageThumbnail]);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [folderGeneration, setImageThumbnail]);
 
   // A version with no crop yet starts as the full image, in source pixels
   useEffect(() => {
@@ -94,9 +116,9 @@ function App() {
   }, [currentImage, updateImageCropData]);
 
   return (
-    <div className="flex flex-col h-screen bg-gray-900 text-white">
+    <div className="flex h-screen flex-col bg-panel text-paper">
       <Toolbar />
-      <div className="flex flex-1 overflow-hidden">
+      <div className="flex min-h-0 flex-1">
         <ImageList />
         <ImageCanvas />
         <VersionPanel />

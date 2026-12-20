@@ -5,7 +5,6 @@ import { v4 as uuidv4 } from 'uuid';
 import { fullCrop } from '../lib/crop';
 import { PRESETS, Preset, versionFromPreset, uniquePresetName } from '../lib/presets';
 import { validateName, validateJpegQuality, validateLongEdge, validateFormat, FieldResult } from '../lib/version-fields';
-import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 import { Button } from '../components/ui/button';
 
 const VersionPanel: React.FC = () => {
@@ -116,74 +115,79 @@ const VersionPanel: React.FC = () => {
   const onEnter = (fn: () => void) => (e: React.KeyboardEvent) => {
     if (e.key === 'Enter') fn();
   };
-  const inputClass = 'w-full rounded-md border bg-background px-2 py-1 text-sm';
+  const inputClass =
+    'h-8 w-full border-b border-line bg-transparent px-0 text-[13px] text-paper outline-none transition-colors hover:border-smoke focus:border-lime aria-[invalid=true]:border-danger';
+  const labelClass = 'block text-xs text-smoke';
+  const errorClass = 'mt-1 block text-xs text-danger';
+
+  const versions = currentImage?.data.versions ?? [];
 
   return (
-    <Card className="w-64 overflow-y-auto">
-      <CardHeader>
-        <CardTitle>Versions</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <Button
-          onClick={handleAddVersion}
-          className="w-full mb-4"
-          disabled={!currentImage}
-        >
-          Add New Version
-        </Button>
-        <div className="flex gap-2 mb-4">
-          {PRESETS.map((preset) => (
-            <Button
-              key={preset.name}
-              variant="outline"
-              size="sm"
-              className="flex-1"
-              onClick={() => handleAddPreset(preset)}
-              disabled={!currentImage}
-            >
-              {preset.name}
-            </Button>
-          ))}
-        </div>
+    <aside aria-label="Versions" className="flex w-64 shrink-0 min-[1100px]:w-72 flex-col border-l border-line bg-panel">
+      <div className="flex h-9 shrink-0 items-center justify-between border-b border-line px-3">
+        <span className="text-xs text-smoke">Versions</span>
+        <span className="text-xs text-smoke">{versions.length}</span>
+      </div>
 
+      <div className="min-h-0 flex-1 overflow-y-auto">
         {currentImage ? (
-          <div className="space-y-2">
-            {currentImage.data.versions.map((version) => (
-              <div
-                key={version.id}
-                className={`p-2 rounded-md flex justify-between items-center ${
-                  version.id === activeVersion?.id ? 'bg-primary text-primary-foreground' : 'bg-muted hover:bg-accent'
-                }`}
-              >
-                <span className="text-sm">{version.name} ({version.aspect})</span>
-                <div className="flex space-x-2">
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => handleSetActiveVersion(version.id)}
-                    disabled={version.id === activeVersion?.id}
+          <>
+            <ul>
+              {versions.map((version) => {
+                const on = version.id === activeVersion?.id;
+                return (
+                  <li
+                    key={version.id}
+                    className={`group flex items-stretch border-l-2 transition-colors ${
+                      on ? 'border-lime bg-[#1e1e1e]' : 'border-transparent hover:bg-[#1e1e1e]'
+                    }`}
                   >
-                    Activate
-                  </Button>
-                  <Button
-                    variant="destructive"
-                    size="sm"
-                    onClick={() => handleDeleteVersion(version.id)}
-                  >
-                    Delete
-                  </Button>
-                </div>
-              </div>
-            ))}
-          </div>
+                    <button
+                      type="button"
+                      aria-current={on}
+                      onClick={() => handleSetActiveVersion(version.id)}
+                      className="min-w-0 flex-1 px-3 py-2 text-left"
+                    >
+                      <span className={`block truncate text-[13px] ${on ? 'text-lime' : 'text-paper'}`}>{version.name}</span>
+                      <span className="block truncate text-xs text-smoke">
+                        {version.aspect}, {version.export.longEdge} px
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteVersion(version.id)}
+                      aria-label={`Delete ${version.name}`}
+                      className="px-3 text-xs text-smoke opacity-0 transition-opacity hover:text-danger focus-visible:opacity-100 group-hover:opacity-100"
+                    >
+                      Delete
+                    </button>
+                  </li>
+                );
+              })}
+              {versions.length === 0 && (
+                <li className="px-3 py-3 text-xs text-smoke">No versions yet. Add one below to start cropping.</li>
+              )}
+            </ul>
+
+            <div className="flex flex-wrap gap-1.5 border-y border-line p-3">
+              <Button size="sm" onClick={handleAddVersion}>
+                Add version
+              </Button>
+              {PRESETS.map((preset) => (
+                <Button key={preset.name} size="sm" variant="outline" onClick={() => handleAddPreset(preset)}>
+                  {preset.name}
+                </Button>
+              ))}
+            </div>
+          </>
         ) : (
-          <p className="text-muted-foreground">No image selected.</p>
+          <p className="p-3 text-xs text-smoke">Select an image to see its versions.</p>
         )}
 
         {activeVersion && (
-          <div className="mt-6 p-4 bg-muted rounded-md">
-            <h3 className="text-md font-semibold mb-2">Active Version Settings</h3>
-            <label className="block text-sm mb-2">
+          <div className="space-y-4 p-3">
+            <div className="text-xs text-smoke">Settings for {activeVersion.name}</div>
+            <label className={labelClass}>
               Name
               <input
                 className={inputClass}
@@ -193,40 +197,40 @@ const VersionPanel: React.FC = () => {
                 onKeyDown={onEnter(commitName)}
                 aria-invalid={!!errors.name}
               />
-              {errors.name && <span role="alert" className="text-xs text-destructive">{errors.name}</span>}
+              {errors.name && <span role="alert" className={errorClass}>{errors.name}</span>}
             </label>
-            <p className="text-sm text-muted-foreground">Aspect: {activeVersion.aspect}</p>
-            <p className="text-sm text-muted-foreground mb-2">Crop: ({activeVersion.crop.x}, {activeVersion.crop.y}, {activeVersion.crop.width}, {activeVersion.crop.height})</p>
-            <label className="block text-sm mb-2">
-              Long edge (px)
-              <input
-                className={inputClass}
-                inputMode="numeric"
-                value={edgeText}
-                onChange={(e) => setEdgeText(e.target.value)}
-                onBlur={commitEdge}
-                onKeyDown={onEnter(commitEdge)}
-                aria-invalid={!!errors.edge}
-              />
-              {errors.edge && <span role="alert" className="text-xs text-destructive">{errors.edge}</span>}
-            </label>
-            <label className="block text-sm">
-              JPEG quality (1-100)
-              <input
-                className={inputClass}
-                inputMode="numeric"
-                value={qualityText}
-                onChange={(e) => setQualityText(e.target.value)}
-                onBlur={commitQuality}
-                onKeyDown={onEnter(commitQuality)}
-                aria-invalid={!!errors.quality}
-              />
-              {errors.quality && <span role="alert" className="text-xs text-destructive">{errors.quality}</span>}
-            </label>
-            <label className="block text-sm mt-2">
+            <div className="grid grid-cols-2 gap-4">
+              <label className={labelClass}>
+                Long edge (px)
+                <input
+                  className={`${inputClass} tabular-nums`}
+                  inputMode="numeric"
+                  value={edgeText}
+                  onChange={(e) => setEdgeText(e.target.value)}
+                  onBlur={commitEdge}
+                  onKeyDown={onEnter(commitEdge)}
+                  aria-invalid={!!errors.edge}
+                />
+                {errors.edge && <span role="alert" className={errorClass}>{errors.edge}</span>}
+              </label>
+              <label className={labelClass}>
+                JPEG quality
+                <input
+                  className={`${inputClass} tabular-nums`}
+                  inputMode="numeric"
+                  value={qualityText}
+                  onChange={(e) => setQualityText(e.target.value)}
+                  onBlur={commitQuality}
+                  onKeyDown={onEnter(commitQuality)}
+                  aria-invalid={!!errors.quality}
+                />
+                {errors.quality && <span role="alert" className={errorClass}>{errors.quality}</span>}
+              </label>
+            </div>
+            <label className={labelClass}>
               Format
               <select
-                className={inputClass}
+                className={`${inputClass} cursor-pointer bg-panel`}
                 value={activeVersion.export.format ?? 'same'}
                 onChange={(e) => commitFormat(e.target.value)}
               >
@@ -235,10 +239,22 @@ const VersionPanel: React.FC = () => {
                 <option value="jpeg">JPEG</option>
               </select>
             </label>
+            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 border-t border-line pt-3 text-xs">
+              <dt className="text-smoke">Aspect</dt>
+              <dd className="text-right text-paper">{activeVersion.aspect}</dd>
+              <dt className="text-smoke">Crop (source px)</dt>
+              <dd className="text-right tabular-nums text-paper">
+                {activeVersion.crop.width} x {activeVersion.crop.height}
+              </dd>
+              <dt className="text-smoke">Offset</dt>
+              <dd className="text-right tabular-nums text-paper">
+                {activeVersion.crop.x}, {activeVersion.crop.y}
+              </dd>
+            </dl>
           </div>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </aside>
   );
 };
 
