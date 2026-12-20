@@ -14,7 +14,7 @@ Format: `type(optional scope): summary`, imperative, lower-case, no full stop.
 Breaking change: `feat!: ...` or a `BREAKING CHANGE:` footer (major; while the
 version is 0.x it bumps minor).
 
-Scopes in use: `export`, `sidecar`, `canvas`, `ui`, `tauri`, `ci`.
+Scopes in use: `app`, `canvas`, `crop`, `editor`, `export`, `jobs`, `scan`, `sidecar`, `tauri`, `ui`, `versions`, `ci`.
 
 Merge PRs by **squash**, with the PR title as the commit message. CI lints the
 title.
@@ -39,7 +39,8 @@ The app ships on Linux, macOS and Windows, and CI builds all three. So:
   and names like `CON`; `..` escapes the folder everywhere).
 - Assume case-insensitive file systems (macOS, Windows): two names differing
   only by case are the same file.
-- Never sort or depend on `read_dir` order; sort explicitly.
+- Never sort or depend on `read_dir` order; sort explicitly (the folder scan sorts naturally).
+- File names are not always UTF-8; pass paths across the frontend boundary with `path_codec`.
 - Tauri commands that do real work or open dialogs must be `async`; a plain
   `fn` runs on the main thread and freezes or deadlocks the window.
 - Commit `Cargo.lock` and `package-lock.json`; CI uses `npm ci` and `--locked`.
@@ -48,5 +49,6 @@ The app ships on Linux, macOS and Windows, and CI builds all three. So:
 
 ```bash
 npm run build                          # typecheck + frontend build
+npm test                               # TypeScript tests
 cd src-tauri && cargo test --locked && cargo clippy --locked -- -D warnings
 ```

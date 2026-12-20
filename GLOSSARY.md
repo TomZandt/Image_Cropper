@@ -2,12 +2,24 @@
 
 **Image** — a JPEG or PNG file in the opened folder. Never modified.
 
+**Folder scan** — listing the images directly inside the opened folder (not recursive): natural, case-insensitive order, the same on every OS. Hidden and `._` files are ignored; image-like files that cannot be used are reported as skipped, with a reason.
+
 **Crop version** — one named crop of an image (aspect ratio, crop rectangle, export settings). An image has one or more. Not "preset", not "variant".
+
+**Version preset** — a ready-made starting point for a Crop version (Instagram 1:1, YouTube 16:9). It produces an ordinary Crop version.
 
 **Crop** — a rectangle in **source pixels** (the original file's pixel grid). Anything drawn on screen is in **view space** and must be converted before it is stored or exported.
 
-**Sidecar** — the `<full image filename>.crop.json` file next to an image holding its crop versions.
+**Crop module** — the pure TypeScript code that converts between view space and source pixels, and handles zoom, pan and aspect locking.
 
-**Export** — writing each crop version out as a cropped, resized file in a chosen destination folder.
+**Sidecar** — the `<full image filename>.crop.json` file next to an image holding its crop versions. It is saved automatically on change and read when the folder is opened. A sidecar that cannot be read is copied to `<sidecar>.bak` before being replaced.
+
+**Export** — writing each crop version of one image out as a cropped, resized file, each into its own subfolder named after the version, inside a chosen destination folder.
+
+**Export All** — Export for every image in the folder, into one destination folder (the picker starts in Downloads).
 
 **Long edge** — the target size, in pixels, of the longer side of an exported file.
+
+**Output format** — JPEG or PNG for an exported file; by default the same as the source image.
+
+**Image jobs** — the backend commands that decode, scan or write files. They run on a worker thread, never the main thread, so the window stays responsive.
