@@ -8,8 +8,8 @@ export interface Crop {
 }
 
 export interface ExportSettings {
-  long_edge: number;
-  jpeg_quality: number;
+  longEdge: number;
+  jpegQuality: number;
 }
 
 export interface CropVersion {
