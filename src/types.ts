@@ -1,5 +1,3 @@
-// src/types.ts
-
 export interface Crop {
   x: number;
   y: number;
@@ -32,8 +30,8 @@ export interface ImageFile {
   path: string;
   name: string;
   data: ImageCropData;
-  thumbnail?: string; // Base64 thumbnail for display
-  originalWidth?: number; // Source pixels
+  thumbnail?: string;
+  originalWidth?: number;
   originalHeight?: number;
 }
 

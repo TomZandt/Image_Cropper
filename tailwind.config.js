@@ -3,7 +3,7 @@ export default {
   content: [
     "./index.html",
     "./src/**/*.{js,ts,jsx,tsx}",
-    "./src/components/**/*.{ts,tsx}", // Add shadcn/ui components path
+    "./src/components/**/*.{ts,tsx}",
   ],
   theme: {
     extend: {

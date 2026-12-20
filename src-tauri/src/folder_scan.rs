@@ -70,16 +70,23 @@ pub fn scan_folder(folder: &Path) -> Result<ScanResult, String> {
                 reason: "macOS companion file (._)".into(),
             });
         } else if lossy.starts_with('.') {
-            result.skipped.push(SkippedEntry { name: lossy, reason: "hidden file".into() });
+            result.skipped.push(SkippedEntry {
+                name: lossy,
+                reason: "hidden file".into(),
+            });
         } else {
             let loaded = sidecar::load(&path);
-            result.images.push(ScannedImage { path, name: lossy, loaded });
+            result.images.push(ScannedImage {
+                path,
+                name: lossy,
+                loaded,
+            });
         }
     }
 
-    result.images.sort_by(|a, b| {
-        natural_cmp(&a.name, &b.name).then_with(|| a.path.cmp(&b.path))
-    });
+    result
+        .images
+        .sort_by(|a, b| natural_cmp(&a.name, &b.name).then_with(|| a.path.cmp(&b.path)));
     result.skipped.sort_by(|a, b| a.name.cmp(&b.name));
     Ok(result)
 }
@@ -137,13 +144,25 @@ mod tests {
     #[test]
     fn sorts_naturally_and_case_insensitively() {
         let d = tempfile::tempdir().unwrap();
-        for n in ["IMG_10.jpg", "IMG_2.jpg", "img_1.JPG", "Beach.png", "IMG_02.jpg"] {
+        for n in [
+            "IMG_10.jpg",
+            "IMG_2.jpg",
+            "img_1.JPG",
+            "Beach.png",
+            "IMG_02.jpg",
+        ] {
             touch(d.path(), n);
         }
         let r = scan_folder(d.path()).unwrap();
         assert_eq!(
             names(&r),
-            ["Beach.png", "img_1.JPG", "IMG_02.jpg", "IMG_2.jpg", "IMG_10.jpg"]
+            [
+                "Beach.png",
+                "img_1.JPG",
+                "IMG_02.jpg",
+                "IMG_2.jpg",
+                "IMG_10.jpg"
+            ]
         );
     }
 
@@ -161,7 +180,15 @@ mod tests {
     #[test]
     fn recognises_extensions_in_any_case_and_ignores_others() {
         let d = tempfile::tempdir().unwrap();
-        for n in ["a.jpg", "b.JPEG", "c.Png", "d.gif", "e.txt", "noext", "f.crop.json"] {
+        for n in [
+            "a.jpg",
+            "b.JPEG",
+            "c.Png",
+            "d.gif",
+            "e.txt",
+            "noext",
+            "f.crop.json",
+        ] {
             touch(d.path(), n);
         }
         let r = scan_folder(d.path()).unwrap();
@@ -217,7 +244,10 @@ mod tests {
         assert_eq!(bad.name, "bad\u{fffd}.jpg");
         // the front end only sees a string; decoding it gives back the exact path
         let wire = crate::path_codec::encode(&bad.path);
-        assert_eq!(crate::path_codec::decode(&wire).unwrap(), d.path().join(OsStr::from_bytes(b"bad\xff.jpg")));
+        assert_eq!(
+            crate::path_codec::decode(&wire).unwrap(),
+            d.path().join(OsStr::from_bytes(b"bad\xff.jpg"))
+        );
         assert!(crate::path_codec::decode(&wire).unwrap().is_file());
         // and the sidecar can be written and read through it
         sidecar::save(&bad.path, &sidecar::ImageCropData::default()).unwrap();
@@ -232,9 +262,21 @@ mod tests {
             versions: vec![sidecar::CropVersion {
                 id: "v1".into(),
                 name: "Hero".into(),
-                aspect: sidecar::Aspect::Ratio { width: 16, height: 9 },
-                crop: sidecar::Crop { x: 1, y: 2, width: 3, height: 4 },
-                export: sidecar::ExportSettings { long_edge: 800, jpeg_quality: 80, format: None },
+                aspect: sidecar::Aspect::Ratio {
+                    width: 16,
+                    height: 9,
+                },
+                crop: sidecar::Crop {
+                    x: 1,
+                    y: 2,
+                    width: 3,
+                    height: 4,
+                },
+                export: sidecar::ExportSettings {
+                    long_edge: 800,
+                    jpeg_quality: 80,
+                    format: None,
+                },
             }],
             active_version_id: Some("v1".into()),
         };

@@ -1,12 +1,11 @@
-// src-tauri/src/image_processing.rs
-use image::{io::Reader as ImageReader, DynamicImage, GenericImageView, ImageFormat};
-use std::path::Path;
 use crate::sidecar::{Crop, ExportSettings};
-use anyhow::{Result, anyhow};
-use std::fs::File;
+use anyhow::{anyhow, Result};
 use image::codecs::jpeg::JpegEncoder;
 use image::codecs::png::PngEncoder;
-use image::ImageEncoder; // For the trait
+use image::ImageEncoder;
+use image::{io::Reader as ImageReader, DynamicImage, GenericImageView, ImageFormat};
+use std::fs::File;
+use std::path::Path;
 
 /// The one resize path, shared by thumbnails and export: scale down so the
 /// long edge is at most `long_edge`; never upscale.
@@ -58,10 +57,22 @@ pub struct RenderJob<'a> {
     pub format: ImageFormat,
 }
 
-pub fn process_and_save_image(source_path: &Path, output_path: &Path, job: &RenderJob) -> Result<()> {
-    let RenderJob { crop, format, export } = job;
+pub fn process_and_save_image(
+    source_path: &Path,
+    output_path: &Path,
+    job: &RenderJob,
+) -> Result<()> {
+    let RenderJob {
+        crop,
+        format,
+        export,
+    } = job;
     let format = *format;
-    let ExportSettings { long_edge, jpeg_quality, .. } = **export;
+    let ExportSettings {
+        long_edge,
+        jpeg_quality,
+        ..
+    } = **export;
     let img = open_upright(source_path)?;
 
     let cropped_img = img.crop_imm(crop.x, crop.y, crop.width, crop.height);
@@ -75,13 +86,23 @@ pub fn process_and_save_image(source_path: &Path, output_path: &Path, job: &Rend
             let mut encoder = JpegEncoder::new_with_quality(file, jpeg_quality);
             // JPEG has no alpha channel: drop it before encoding.
             let rgb_img = resized_img.to_rgb8();
-            encoder.encode(rgb_img.as_raw(), rgb_img.width(), rgb_img.height(), image::ColorType::Rgb8)?;
-        },
+            encoder.encode(
+                rgb_img.as_raw(),
+                rgb_img.width(),
+                rgb_img.height(),
+                image::ColorType::Rgb8,
+            )?;
+        }
         ImageFormat::Png => {
             let encoder = PngEncoder::new(file);
             let rgba_img = resized_img.to_rgba8();
-            encoder.write_image(rgba_img.as_raw(), rgba_img.width(), rgba_img.height(), image::ColorType::Rgba8)?;
-        },
+            encoder.write_image(
+                rgba_img.as_raw(),
+                rgba_img.width(),
+                rgba_img.height(),
+                image::ColorType::Rgba8,
+            )?;
+        }
         _ => return Err(anyhow!("Unsupported output format: {:?}", format)),
     }
 
@@ -97,7 +118,11 @@ pub mod test_support {
     pub fn write_oriented_jpeg(dir: &Path, orientation: u16) -> PathBuf {
         let mut plain = std::io::Cursor::new(Vec::new());
         let img = image::RgbImage::from_fn(64, 32, |x, _| {
-            if x < 32 { image::Rgb([255, 0, 0]) } else { image::Rgb([0, 0, 255]) }
+            if x < 32 {
+                image::Rgb([255, 0, 0])
+            } else {
+                image::Rgb([0, 0, 255])
+            }
         });
         image::DynamicImage::ImageRgb8(img)
             .write_to(&mut plain, image::ImageFormat::Jpeg)
@@ -138,11 +163,21 @@ mod tests {
             &src,
             &out,
             &RenderJob {
-                crop: &Crop { x: 0, y: 32, width: 32, height: 32 },
-                export: &ExportSettings { long_edge: 0, jpeg_quality: 90, format: None },
+                crop: &Crop {
+                    x: 0,
+                    y: 32,
+                    width: 32,
+                    height: 32,
+                },
+                export: &ExportSettings {
+                    long_edge: 0,
+                    jpeg_quality: 90,
+                    format: None,
+                },
                 format: ImageFormat::Png,
             },
-        ).unwrap();
+        )
+        .unwrap();
         let img = image::open(&out).unwrap();
         assert_eq!(img.dimensions(), (32, 32));
         let p = img.get_pixel(16, 16);

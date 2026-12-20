@@ -25,26 +25,39 @@ pub fn decode(s: &str) -> Result<PathBuf, String> {
 #[cfg(unix)]
 fn raw_hex(path: &Path) -> String {
     use std::os::unix::ffi::OsStrExt;
-    path.as_os_str().as_bytes().iter().map(|b| format!("{b:02x}")).collect()
+    path.as_os_str()
+        .as_bytes()
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
 }
 
 #[cfg(unix)]
 fn raw_from_hex(hex: &str) -> Result<PathBuf, String> {
     use std::os::unix::ffi::OsStringExt;
-    let bytes = parse_hex(hex, 2)?.into_iter().map(|v| v as u8).collect::<Vec<u8>>();
+    let bytes = parse_hex(hex, 2)?
+        .into_iter()
+        .map(|v| v as u8)
+        .collect::<Vec<u8>>();
     Ok(PathBuf::from(std::ffi::OsString::from_vec(bytes)))
 }
 
 #[cfg(windows)]
 fn raw_hex(path: &Path) -> String {
     use std::os::windows::ffi::OsStrExt;
-    path.as_os_str().encode_wide().map(|w| format!("{w:04x}")).collect()
+    path.as_os_str()
+        .encode_wide()
+        .map(|w| format!("{w:04x}"))
+        .collect()
 }
 
 #[cfg(windows)]
 fn raw_from_hex(hex: &str) -> Result<PathBuf, String> {
     use std::os::windows::ffi::OsStringExt;
-    let wide = parse_hex(hex, 4)?.into_iter().map(|v| v as u16).collect::<Vec<u16>>();
+    let wide = parse_hex(hex, 4)?
+        .into_iter()
+        .map(|v| v as u16)
+        .collect::<Vec<u16>>();
     Ok(PathBuf::from(std::ffi::OsString::from_wide(&wide)))
 }
 
@@ -54,7 +67,10 @@ fn parse_hex(hex: &str, width: usize) -> Result<Vec<u32>, String> {
     }
     (0..hex.len())
         .step_by(width)
-        .map(|i| u32::from_str_radix(&hex[i..i + width], 16).map_err(|_| "Invalid encoded path".to_string()))
+        .map(|i| {
+            u32::from_str_radix(&hex[i..i + width], 16)
+                .map_err(|_| "Invalid encoded path".to_string())
+        })
         .collect()
 }
 

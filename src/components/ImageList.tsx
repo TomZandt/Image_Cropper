@@ -1,4 +1,3 @@
-// src/components/ImageList.tsx
 import React from 'react';
 import { useImageStore } from '../stores/imageStore';
 import { ImageFile } from '../types';

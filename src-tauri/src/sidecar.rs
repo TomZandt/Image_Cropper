@@ -56,7 +56,10 @@ impl From<String> for Aspect {
         let ratio = s.split_once(':').and_then(|(w, h)| {
             let (w, h) = (w.parse::<u32>().ok()?, h.parse::<u32>().ok()?);
             // only the canonical spelling, so it writes back byte for byte
-            (format!("{w}:{h}") == s).then_some(Aspect::Ratio { width: w, height: h })
+            (format!("{w}:{h}") == s).then_some(Aspect::Ratio {
+                width: w,
+                height: h,
+            })
         });
         ratio.unwrap_or(Aspect::Other(s))
     }
@@ -100,7 +103,10 @@ pub struct SidecarFile {
 
 impl SidecarFile {
     pub fn new(data: ImageCropData) -> Self {
-        Self { format_version: FORMAT_VERSION, data }
+        Self {
+            format_version: FORMAT_VERSION,
+            data,
+        }
     }
 }
 
@@ -114,13 +120,19 @@ pub struct LoadedCropData {
 }
 
 pub fn sidecar_path(image: &Path) -> PathBuf {
-    let mut name = image.file_name().map(|n| n.to_os_string()).unwrap_or_default();
+    let mut name = image
+        .file_name()
+        .map(|n| n.to_os_string())
+        .unwrap_or_default();
     name.push(".crop.json");
     image.with_file_name(name)
 }
 
 fn temp_path(image: &Path) -> PathBuf {
-    let mut name: OsString = sidecar_path(image).file_name().unwrap_or_default().to_os_string();
+    let mut name: OsString = sidecar_path(image)
+        .file_name()
+        .unwrap_or_default()
+        .to_os_string();
     name.push(".tmp");
     image.with_file_name(name)
 }
@@ -128,13 +140,23 @@ fn temp_path(image: &Path) -> PathBuf {
 /// Load the sidecar for `image`; missing, corrupt or unknown-version files give defaults.
 pub fn load(image: &Path) -> LoadedCropData {
     let path = sidecar_path(image);
-    let label = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-    let defaults = |warning: Option<String>| LoadedCropData { data: ImageCropData::default(), warning };
+    let label = path
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let defaults = |warning: Option<String>| LoadedCropData {
+        data: ImageCropData::default(),
+        warning,
+    };
 
     let text = match fs::read_to_string(&path) {
         Ok(t) => t,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return defaults(None),
-        Err(e) => return defaults(Some(format!("Could not read {label}: {e}. Using defaults."))),
+        Err(e) => {
+            return defaults(Some(format!(
+                "Could not read {label}: {e}. Using defaults."
+            )))
+        }
     };
     let version = serde_json::from_str::<serde_json::Value>(&text)
         .ok()
@@ -147,7 +169,10 @@ pub fn load(image: &Path) -> LoadedCropData {
         }
     }
     match serde_json::from_str::<SidecarFile>(&text) {
-        Ok(file) => LoadedCropData { data: file.data, warning: None },
+        Ok(file) => LoadedCropData {
+            data: file.data,
+            warning: None,
+        },
         Err(e) => defaults(Some(format!("{label} is damaged ({e}). Using defaults."))),
     }
 }
@@ -155,7 +180,9 @@ pub fn load(image: &Path) -> LoadedCropData {
 /// Before overwriting a sidecar this app cannot read (damaged, or written by a newer
 /// version), keep a copy at `<sidecar>.bak` so the user's data is never silently lost.
 fn preserve_unreadable(target: &Path) {
-    let Ok(text) = fs::read_to_string(target) else { return };
+    let Ok(text) = fs::read_to_string(target) else {
+        return;
+    };
     if serde_json::from_str::<SidecarFile>(&text).is_ok() {
         return;
     }
@@ -203,13 +230,22 @@ mod tests {
     fn aspect_keeps_its_wire_string_for_every_kind_of_value() {
         for (wire, want) in [
             ("Freeform", Aspect::Freeform),
-            ("16:9", Aspect::Ratio { width: 16, height: 9 }),
+            (
+                "16:9",
+                Aspect::Ratio {
+                    width: 16,
+                    height: 9,
+                },
+            ),
             ("weird", Aspect::Other("weird".into())),
             ("016:9", Aspect::Other("016:9".into())),
         ] {
             let parsed: Aspect = serde_json::from_str(&format!("\"{wire}\"")).unwrap();
             assert_eq!(parsed, want);
-            assert_eq!(serde_json::to_string(&parsed).unwrap(), format!("\"{wire}\""));
+            assert_eq!(
+                serde_json::to_string(&parsed).unwrap(),
+                format!("\"{wire}\"")
+            );
         }
     }
 
@@ -230,7 +266,10 @@ mod tests {
         assert_eq!(loaded.warning, None);
         assert_eq!(loaded.data, sample());
         // no stray temp files left behind
-        let names: Vec<_> = fs::read_dir(dir.path()).unwrap().map(|e| e.unwrap().file_name()).collect();
+        let names: Vec<_> = fs::read_dir(dir.path())
+            .unwrap()
+            .map(|e| e.unwrap().file_name())
+            .collect();
         assert_eq!(names, vec![std::ffi::OsString::from("a.jpg.crop.json")]);
     }
 
@@ -309,8 +348,12 @@ mod tests {
 
     #[cfg(unix)]
     fn is_root() -> bool {
-        fs::metadata("/proc/self").map(|m| std::os::unix::fs::MetadataExt::uid(&m) == 0).unwrap_or(false)
+        fs::metadata("/proc/self")
+            .map(|m| std::os::unix::fs::MetadataExt::uid(&m) == 0)
+            .unwrap_or(false)
     }
     #[cfg(not(unix))]
-    fn is_root() -> bool { false }
+    fn is_root() -> bool {
+        false
+    }
 }

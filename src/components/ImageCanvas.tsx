@@ -1,4 +1,3 @@
-// src/components/ImageCanvas.tsx
 // The image stays still; the user drags and resizes a crop rectangle over it.
 // The Transformer is attached to the crop rectangle. The store only ever holds
 // source-pixel crops (see src/lib/crop.ts); view space exists only while drawing.
