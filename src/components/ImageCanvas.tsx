@@ -136,22 +136,28 @@ const ImageCanvas: React.FC = () => {
       </div>
       <div ref={containerRef} className="relative min-h-0 min-w-0 flex-1 overflow-hidden p-6">
         {!imageFile || !image || !cropRect ? (
-          <div className="flex h-full flex-col items-center justify-center gap-2 text-center">
-            <p className="font-display text-3xl uppercase tracking-wide text-paper/90">
-              {images.length === 0 ? 'Open a folder' : 'Select an image'}
-            </p>
-            <p className="max-w-xs text-xs leading-relaxed text-smoke">
-              {images.length === 0
-                ? 'Choose or drop a folder of JPEG or PNG photos. Your crops are saved next to each image.'
-                : 'Pick an image on the left to start cropping.'}
-            </p>
-            {images.length === 0 && (
-              <Button className="mt-4" variant="outline" onClick={openFolder}>
-                Open folder
-              </Button>
-            )}
+          <div className="flex h-full items-center justify-center">
+            <div className="flex max-w-md flex-col items-center gap-3 border border-dashed border-line px-10 py-12 text-center">
+              <p className="font-display text-4xl uppercase tracking-wide text-paper/90">
+                {images.length === 0 ? 'Open a folder' : 'Select an image'}
+              </p>
+              <p className="text-xs leading-relaxed text-smoke">
+                {images.length === 0
+                  ? 'Choose or drop a folder of JPEG or PNG photos. Crops are saved beside each image, so the originals are never touched.'
+                  : 'Pick an image on the left to start cropping.'}
+              </p>
+              {images.length === 0 && (
+                <>
+                  <Button className="mt-2" variant="outline" onClick={openFolder}>
+                    Open folder
+                  </Button>
+                  <p className="text-xs text-smoke/70">or press Ctrl+O</p>
+                </>
+              )}
+            </div>
           </div>
         ) : (
+          <div key={imageFile.path} className="image-in h-full w-full">
           <Stage
             width={container.width}
             height={container.height}
@@ -222,6 +228,16 @@ const ImageCanvas: React.FC = () => {
               />
             </Layer>
           </Stage>
+          </div>
+        )}
+        {imageFile && cropRect && activeVersion && (
+          <p
+            className="pointer-events-none absolute bottom-2 left-3 border border-line bg-stage/85 px-2 py-1 text-xs text-paper/90"
+            aria-label="Crop size"
+          >
+            {Math.round(activeVersion.crop.width)} x {Math.round(activeVersion.crop.height)} px
+            <span className="text-smoke"> | {activeVersion.name}</span>
+          </p>
         )}
       </div>
     </main>
