@@ -2,9 +2,9 @@
 //! worker thread so the window's main thread stays free (see CONTRIBUTING.md).
 
 use crate::folder_scan::{scan_folder, ScanResult};
-use crate::image_processing::resize_to_long_edge;
+use crate::image_processing::{open_upright, resize_to_long_edge};
 use base64::{engine::general_purpose, Engine as _};
-use image::{io::Reader as ImageReader, ImageFormat};
+use image::ImageFormat;
 use std::io::Cursor;
 use std::path::{Path, PathBuf};
 use tauri::async_runtime::spawn_blocking;
@@ -44,10 +44,7 @@ pub async fn get_image_base64(path: PathBuf, max_dimension: Option<u32>) -> Resu
 }
 
 fn thumbnail_data_url(path: &Path, max_dimension: Option<u32>) -> Result<Thumbnail, String> {
-    let mut img = ImageReader::open(path)
-        .map_err(|e| format!("Failed to open image: {}", e))?
-        .decode()
-        .map_err(|e| format!("Failed to decode image: {}", e))?;
+    let mut img = open_upright(path).map_err(|e| format!("Failed to open image: {}", e))?;
     let (original_width, original_height) = (img.width(), img.height());
     if let Some(max) = max_dimension {
         img = resize_to_long_edge(img, max);
@@ -120,5 +117,20 @@ mod tests {
         let bytes = base64::engine::general_purpose::STANDARD.decode(b64).unwrap();
         let img = image::load_from_memory(&bytes).unwrap();
         assert_eq!((img.width(), img.height()), (300, 200));
+    }
+
+    #[test]
+    fn rotated_photo_thumbnail_is_upright_with_upright_dimensions() {
+        let dir = tempfile::tempdir().unwrap();
+        let src = crate::image_processing::test_support::write_oriented_jpeg(dir.path(), 6);
+        let thumb = tauri::async_runtime::block_on(get_image_base64(src, None)).unwrap();
+        assert_eq!((thumb.original_width, thumb.original_height), (32, 64));
+        let b64 = thumb.data_url.split(',').nth(1).unwrap();
+        use base64::Engine as _;
+        let bytes = base64::engine::general_purpose::STANDARD.decode(b64).unwrap();
+        let img = image::load_from_memory(&bytes).unwrap();
+        assert_eq!((img.width(), img.height()), (32, 64));
+        let top = image::GenericImageView::get_pixel(&img, 16, 8);
+        assert!(top[0] > 200 && top[2] < 60, "top should be red, got {:?}", top);
     }
 }

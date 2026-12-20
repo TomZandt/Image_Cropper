@@ -1,14 +1,15 @@
 // src/components/VersionPanel.tsx
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { useImageStore } from '../stores/imageStore';
 import { CropVersion, Crop, ExportSettings } from '../types';
 import { v4 as uuidv4 } from 'uuid'; // For generating unique IDs
 import { fullCrop } from '../lib/crop';
+import { validateName, validateJpegQuality, validateLongEdge, FieldResult } from '../lib/version-fields';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 import { Button } from '../components/ui/button';
 
 const VersionPanel: React.FC = () => {
-  const { images, currentImageIndex, addCropVersion, setActiveVersion, deleteCropVersion } = useImageStore();
+  const { images, currentImageIndex, addCropVersion, setActiveVersion, deleteCropVersion, updateVersionFields } = useImageStore();
 
   const currentImage = currentImageIndex !== null ? images[currentImageIndex] : undefined;
   const activeVersion = currentImage?.data.versions.find(
@@ -46,7 +47,59 @@ const VersionPanel: React.FC = () => {
     }
   };
 
-  // TODO: Implement UI for updating crop and export settings for active version
+  const [nameText, setNameText] = useState('');
+  const [qualityText, setQualityText] = useState('');
+  const [edgeText, setEdgeText] = useState('');
+  const [errors, setErrors] = useState<{ name?: string; quality?: string; edge?: string }>({});
+
+  // Reload the fields whenever a different version becomes active.
+  useEffect(() => {
+    setNameText(activeVersion?.name ?? '');
+    setQualityText(String(activeVersion?.export.jpegQuality ?? ''));
+    setEdgeText(String(activeVersion?.export.longEdge ?? ''));
+    setErrors({});
+  }, [activeVersion?.id]);
+
+  // Validate on commit (blur / Enter): save when valid, otherwise show the message.
+  const commit = <T,>(
+    key: 'name' | 'quality' | 'edge',
+    result: FieldResult<T>,
+    save: (value: T) => void
+  ) => {
+    if (!currentImage || !activeVersion) return;
+    if (result.ok) {
+      save(result.value);
+      setErrors((e) => ({ ...e, [key]: undefined }));
+    } else {
+      setErrors((e) => ({ ...e, [key]: result.error }));
+    }
+  };
+
+  const commitName = () =>
+    commit(
+      'name',
+      validateName(
+        nameText,
+        (currentImage?.data.versions ?? []).filter((v) => v.id !== activeVersion?.id).map((v) => v.name)
+      ),
+      (name) => {
+        setNameText(name);
+        updateVersionFields(currentImage!.path, activeVersion!.id, { name });
+      }
+    );
+  const commitQuality = () =>
+    commit('quality', validateJpegQuality(qualityText), (jpegQuality) =>
+      updateVersionFields(currentImage!.path, activeVersion!.id, { jpegQuality })
+    );
+  const commitEdge = () =>
+    commit('edge', validateLongEdge(edgeText), (longEdge) =>
+      updateVersionFields(currentImage!.path, activeVersion!.id, { longEdge })
+    );
+
+  const onEnter = (fn: () => void) => (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter') fn();
+  };
+  const inputClass = 'w-full rounded-md border bg-background px-2 py-1 text-sm';
 
   return (
     <Card className="w-64 overflow-y-auto">
@@ -99,11 +152,46 @@ const VersionPanel: React.FC = () => {
         {activeVersion && (
           <div className="mt-6 p-4 bg-muted rounded-md">
             <h3 className="text-md font-semibold mb-2">Active Version Settings</h3>
-            <p className="text-sm text-muted-foreground">Name: {activeVersion.name}</p>
+            <label className="block text-sm mb-2">
+              Name
+              <input
+                className={inputClass}
+                value={nameText}
+                onChange={(e) => setNameText(e.target.value)}
+                onBlur={commitName}
+                onKeyDown={onEnter(commitName)}
+                aria-invalid={!!errors.name}
+              />
+              {errors.name && <span role="alert" className="text-xs text-destructive">{errors.name}</span>}
+            </label>
             <p className="text-sm text-muted-foreground">Aspect: {activeVersion.aspect}</p>
-            <p className="text-sm text-muted-foreground">Crop: ({activeVersion.crop.x}, {activeVersion.crop.y}, {activeVersion.crop.width}, {activeVersion.crop.height})</p>
-            <p className="text-sm text-muted-foreground">Export Long Edge: {activeVersion.export.longEdge}</p>
-            <p className="text-sm text-muted-foreground">JPEG Quality: {activeVersion.export.jpegQuality}</p>
+            <p className="text-sm text-muted-foreground mb-2">Crop: ({activeVersion.crop.x}, {activeVersion.crop.y}, {activeVersion.crop.width}, {activeVersion.crop.height})</p>
+            <label className="block text-sm mb-2">
+              Long edge (px)
+              <input
+                className={inputClass}
+                inputMode="numeric"
+                value={edgeText}
+                onChange={(e) => setEdgeText(e.target.value)}
+                onBlur={commitEdge}
+                onKeyDown={onEnter(commitEdge)}
+                aria-invalid={!!errors.edge}
+              />
+              {errors.edge && <span role="alert" className="text-xs text-destructive">{errors.edge}</span>}
+            </label>
+            <label className="block text-sm">
+              JPEG quality (1-100)
+              <input
+                className={inputClass}
+                inputMode="numeric"
+                value={qualityText}
+                onChange={(e) => setQualityText(e.target.value)}
+                onBlur={commitQuality}
+                onKeyDown={onEnter(commitQuality)}
+                aria-invalid={!!errors.quality}
+              />
+              {errors.quality && <span role="alert" className="text-xs text-destructive">{errors.quality}</span>}
+            </label>
             {/* More detailed controls for editing crop and export settings would go here */}
           </div>
         )}
