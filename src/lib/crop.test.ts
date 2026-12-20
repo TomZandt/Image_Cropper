@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { viewToSource, sourceToView, clampToBounds, applyAspect } from "./crop.ts";
+import { viewToSource, sourceToView, clampToBounds, applyAspect, fitToContainer, fullCrop } from "./crop.ts";
 
 const sizes = [
   { view: { width: 200, height: 133 }, source: { width: 6000, height: 4000 } },
@@ -58,4 +58,15 @@ test("aspect lock fits inside bounds when the rect touches an edge", () => {
 test("aspect lock that cannot fit at the width is shrunk to fit the bounds", () => {
   const r = applyAspect({ x: 0, y: 0, width: 100, height: 10 }, 0.5, { width: 100, height: 50 });
   assert.deepEqual(r, { x: 0, y: 0, width: 25, height: 50 });
+});
+
+test("fitToContainer scales the image to fit, keeping its aspect, at any container size", () => {
+  const src = { width: 6000, height: 4000 };
+  assert.deepEqual(fitToContainer(src, { width: 600, height: 600 }), { width: 600, height: 400 });
+  assert.deepEqual(fitToContainer(src, { width: 3000, height: 1000 }), { width: 1500, height: 1000 });
+  assert.deepEqual(fitToContainer(src, { width: 0, height: 0 }), { width: 0, height: 0 });
+});
+
+test("fullCrop is the whole source image in source pixels", () => {
+  assert.deepEqual(fullCrop({ width: 6000, height: 4000 }), { x: 0, y: 0, width: 6000, height: 4000 });
 });

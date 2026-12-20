@@ -1,118 +1,123 @@
 // src/components/ImageCanvas.tsx
+// The image stays still; the user drags and resizes a crop rectangle over it.
+// The Transformer is attached to the crop rectangle. The store only ever holds
+// source-pixel crops (see src/lib/crop.ts); view space exists only while drawing.
 import React, { useRef, useEffect, useState } from 'react';
 import { Stage, Layer, Image, Rect, Transformer } from 'react-konva';
 import Konva from 'konva';
 import useImage from 'use-image';
 import { useImageStore } from '../stores/imageStore';
-import { Crop, ImageFile } from '../types';
+import { ImageFile } from '../types';
+import { clampToBounds, fitToContainer, sourceToView, viewToSource } from '../lib/crop';
+
+const MIN_SIZE = 5; // view pixels
 
 const ImageCanvas: React.FC = () => {
   const { images, currentImageIndex, updateImageCropData } = useImageStore();
   const imageFile: ImageFile | undefined =
     currentImageIndex !== null ? images[currentImageIndex] : undefined;
 
-  const [image] = useImage(imageFile?.thumbnail || ''); // Use thumbnail for display
-  const [cropRect, setCropRect] = useState<Crop | null>(null);
-  const imageRef = useRef<Konva.Image | null>(null);
+  const [image] = useImage(imageFile?.thumbnail || '');
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const rectRef = useRef<Konva.Rect | null>(null);
   const trRef = useRef<Konva.Transformer | null>(null);
+  const [container, setContainer] = useState({ width: 0, height: 0 });
+
+  // The drawing area follows its container, whatever the window or display scale.
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect;
+      setContainer({ width, height });
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  const source =
+    imageFile?.originalWidth && imageFile?.originalHeight
+      ? { width: imageFile.originalWidth, height: imageFile.originalHeight }
+      : null;
+  const view = source ? fitToContainer(source, container) : { width: 0, height: 0 };
+  const activeVersion = imageFile?.data.versions.find((v) => v.id === imageFile.data.activeVersionId);
+  const cropRect =
+    source && activeVersion && view.width > 0 && activeVersion.crop.width > 0
+      ? sourceToView(activeVersion.crop, view, source)
+      : null;
 
   useEffect(() => {
-    if (imageFile && image) {
-      const activeVersion = imageFile.data.versions.find(
-        (v) => v.id === imageFile.data.activeVersionId
-      );
-      if (activeVersion) {
-        setCropRect(activeVersion.crop);
-      } else {
-        // Default crop to full image if no active version or crop data
-        setCropRect({ x: 0, y: 0, width: image.width, height: image.height });
-      }
-    } else {
-      setCropRect(null);
+    if (trRef.current && rectRef.current && cropRect) {
+      trRef.current.nodes([rectRef.current]);
+      trRef.current.getLayer()?.batchDraw();
     }
-  }, [imageFile, image]);
+  }, [cropRect !== null, imageFile?.path, activeVersion?.id]);
 
-  useEffect(() => {
-    if (trRef.current && imageRef.current && cropRect) {
-      trRef.current.nodes([imageRef.current]);
-      const layer = trRef.current.getLayer();
-      if (layer) {
-        layer.batchDraw();
-      }
-    }
-  }, [cropRect]);
-
-  const handleTransformEnd = () => {
-    if (imageRef.current && imageFile) {
-      const node = imageRef.current;
-      const scaleX = node.scaleX();
-      const scaleY = node.scaleY();
-
-      // Transformer will scale the rect, so we need to get the absolute position and size
-      const newCrop = {
+  // Commit the rectangle as it now sits on screen, as a source-pixel crop.
+  const commit = () => {
+    const node = rectRef.current;
+    if (!node || !imageFile || !source || !activeVersion) return;
+    const box = clampToBounds(
+      {
         x: node.x(),
         y: node.y(),
-        width: node.width() * scaleX,
-        height: node.height() * scaleY,
-      };
-
-      setCropRect(newCrop);
-
-      // Update the store
-      const updatedVersions = imageFile.data.versions.map((v) =>
-        v.id === imageFile.data.activeVersionId
-          ? { ...v, crop: newCrop }
-          : v
-      );
-      updateImageCropData(imageFile.path, {
-        ...imageFile.data,
-        versions: updatedVersions,
-      });
-    }
+        width: Math.max(node.width() * node.scaleX(), MIN_SIZE),
+        height: Math.max(node.height() * node.scaleY(), MIN_SIZE),
+      },
+      view,
+    );
+    // Bake the scale back into width/height so the node matches the store.
+    node.setAttrs({ ...box, scaleX: 1, scaleY: 1 });
+    const crop = viewToSource(box, view, source);
+    updateImageCropData(imageFile.path, {
+      ...imageFile.data,
+      versions: imageFile.data.versions.map((v) => (v.id === activeVersion.id ? { ...v, crop } : v)),
+    });
   };
 
   return (
-    <div className="flex-1 bg-gray-900 flex items-center justify-center overflow-hidden">
-      {!imageFile || !image ? (
-        <div className="flex-1 flex items-center justify-center text-gray-400">
-          Select an image to start cropping.
-        </div>
+    <div ref={containerRef} className="flex-1 min-w-0 bg-gray-900 flex items-center justify-center overflow-hidden">
+      {!imageFile || !image || !cropRect ? (
+        <div className="text-gray-400">Select an image to start cropping.</div>
       ) : (
-        <Stage width={window.innerWidth - 512} height={window.innerHeight - 48}>
+        <Stage width={view.width} height={view.height}>
           <Layer>
-            <Image
-              image={image}
-              x={0}
-              y={0}
-              width={image.width}
-              height={image.height}
-              ref={imageRef}
+            <Image image={image} x={0} y={0} width={view.width} height={view.height} />
+            <Rect
+              ref={rectRef}
+              x={cropRect.x}
+              y={cropRect.y}
+              width={cropRect.width}
+              height={cropRect.height}
+              stroke="red"
+              strokeWidth={2}
+              dash={[10, 5]}
               draggable
-              onTransformEnd={handleTransformEnd}
+              dragBoundFunc={(pos) => {
+                const w = cropRect.width;
+                const h = cropRect.height;
+                return {
+                  x: Math.min(Math.max(pos.x, 0), view.width - w),
+                  y: Math.min(Math.max(pos.y, 0), view.height - h),
+                };
+              }}
+              onDragEnd={commit}
+              onTransformEnd={commit}
             />
-            {cropRect && (
-              <Rect
-                x={cropRect.x}
-                y={cropRect.y}
-                width={cropRect.width}
-                height={cropRect.height}
-                stroke="red"
-                strokeWidth={2}
-                dash={[10, 5]}
-              />
-            )}
-            {cropRect && (
-              <Transformer
-                ref={trRef}
-                boundBoxFunc={(oldBox, newBox) => {
-                  // Limit transformer to image bounds
-                  if (newBox.width < 5 || newBox.height < 5) {
-                    return oldBox;
-                  }
-                  return newBox;
-                }}
-              />
-            )}
+            <Transformer
+              ref={trRef}
+              rotateEnabled={false}
+              flipEnabled={false}
+              boundBoxFunc={(oldBox, newBox) => {
+                const outside =
+                  newBox.x < 0 ||
+                  newBox.y < 0 ||
+                  newBox.x + newBox.width > view.width + 0.5 ||
+                  newBox.y + newBox.height > view.height + 0.5;
+                if (outside || newBox.width < MIN_SIZE || newBox.height < MIN_SIZE) return oldBox;
+                return newBox;
+              }}
+            />
           </Layer>
         </Stage>
       )}
