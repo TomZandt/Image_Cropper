@@ -1,0 +1,13 @@
+{
+  "formatVersion": 1,
+  "versions": [
+    {
+      "id": "v1",
+      "name": "Square",
+      "aspect": "1:1",
+      "crop": { "x": 10, "y": 20, "width": 300, "height": 300 },
+      "export": { "longEdge": 1080, "jpegQuality": 90 }
+    }
+  ],
+  "activeVersionId": "v1"
+}

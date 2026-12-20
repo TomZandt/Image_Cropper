@@ -3,14 +3,12 @@ node_modules/
 dist/
 .vite/
 coverage/
-package-lock.json
 yarn.lock
 pnpm-lock.yaml
 
 # Rust and Backend
 target/
 src-tauri/target/
-src-tauri/Cargo.lock
 
 # Tauri Build Artifacts
 src-tauri/gen/
@@ -39,3 +37,8 @@ lerna-debug.log*
 *.njsproj
 *.sln
 *.sw?
+
+# Local agent and tooling scratch: worktrees, screenshots, logs. Kept inside the repo, never committed.
+.claude/
+.playwright-mcp/
+.scratch/

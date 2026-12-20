@@ -1,12 +1,10 @@
 import { defineConfig } from "vite";
-import path from "path";
 import react from "@vitejs/plugin-react";
 import { fileURLToPath, URL } from "url";
 
 // @ts-expect-error process is a nodejs global
 const host = process.env.TAURI_DEV_HOST;
 
-// https://vite.dev/config/
 export default defineConfig(async () => ({
   plugins: [react()],
   resolve: {
@@ -28,7 +26,7 @@ export default defineConfig(async () => ({
       ? {
           protocol: "ws",
           host,
-          port: 1423, // Changed HMR port as well
+          port: 1423,
         }
       : undefined,
     watch: {

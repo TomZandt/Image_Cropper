@@ -11,3 +11,14 @@ Default vocabulary: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-
 ### Domain docs
 
 Single-context: one `GLOSSARY.md` + `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+
+## Workflow
+
+This repo follows the mattpocock / aihero.dev workflow. Specs and tickets live in GitHub Issues (see `docs/agents/issue-tracker.md`).
+
+- **Spec** (`/to-spec`): one issue per feature or problem area. Title starts `Spec: `. Written from the user's perspective, no file paths or code snippets, uses `GLOSSARY.md` terms. Labelled `ready-for-agent` plus `bug` or `enhancement`.
+- **Ticket** (`/to-tickets`): one tracer-bullet vertical slice of a spec. Title starts `Ticket: `. A sub-issue of its spec, with GitHub's native "blocked by" links, labelled `ready-for-agent` (or `ready-for-human` for work only a person can do). Always show the proposed breakdown (title, blocked by, what it delivers) and get approval before publishing.
+- **Test seams** (agreed): Rust commands called against a temp folder; the pure Crop module (view space to source pixels) in TypeScript; the CI matrix on Linux, macOS and Windows. Prefer these over adding new seams.
+- **Commits and PRs:** Conventional Commits; squash-merge with the PR title as the commit (CI lints it). Versions are SemVer and automatic via release-please, so never edit version numbers by hand. See `CONTRIBUTING.md`.
+- **Multi-OS:** every change must work on Linux, macOS and Windows; follow the rules in `CONTRIBUTING.md` (safe paths and names, case-insensitive file systems, async commands, committed lockfiles).
+- Reference the ticket in the commit or PR (`Closes #n`).

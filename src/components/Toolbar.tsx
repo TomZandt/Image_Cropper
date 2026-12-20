@@ -1,107 +1,200 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import { keyToStep, keyToCommand } from '../lib/navigation';
+import { useStepImage } from '../lib/useStepImage';
 import { invoke } from '@tauri-apps/api/core';
 import { useImageStore } from '../stores/imageStore';
-import { ImageFile, ImageCropData } from '../types';
-import { v4 as uuidv4 } from 'uuid';
+import { VersionResult, ImageResult } from '../types';
 import { Button } from '../components/ui/button';
+import { useOpenFolder } from '../lib/useOpenFolder';
+import type { ExportLayout, ExportScope } from '../lib/recent';
+import ExportPanel from './ExportPanel';
 
 const Toolbar: React.FC = () => {
-  const { images, currentImageIndex, setImages, setCurrentImageIndex } = useImageStore();
+  const { images, currentImageIndex, skippedEntries, notices, folderMessage, undo, redo, saveState } = useImageStore();
+  const [exportResults, setExportResults] = useState<VersionResult[]>([]);
+  const [exportFolder, setExportFolder] = useState<string | null>(null);
 
-  const handleOpenFolder = async () => {
+  const openFolder = useOpenFolder();
+  // One long job at a time: the buttons say what is running and stay off until it finishes.
+  const busy = useImageStore((s) => s.busy);
+  const setBusy = useImageStore((s) => s.setBusy);
+  const run = async (kind: 'open' | 'export', job: () => Promise<void>) => {
+    if (busy) return;
+    setBusy(kind);
     try {
-      const selectedPath: string | null = await invoke('select_folder');
-      if (selectedPath) {
-        // Use the new load_folder command
-        const imagePaths: string[] = await invoke('load_folder', { path: selectedPath });
-        
-        const loadedImages: ImageFile[] = imagePaths.map((path) => {
-          const name = path.split(/[\\/]/).pop() || '';
-          // Initialize with default crop data
-          const defaultCropData: ImageCropData = {
-            versions: [
-              {
-                id: uuidv4(),
-                name: 'Original',
-                aspect: 'Freeform',
-                crop: { x: 0, y: 0, width: 0, height: 0 }, // Will be updated after image loads
-                export: { long_edge: 1080, jpeg_quality: 90 },
-              },
-            ],
-            activeVersionId: '', // Will be set to the first version's ID
-          };
-          defaultCropData.activeVersionId = defaultCropData.versions[0].id;
-
-          return {
-            path,
-            name,
-            data: defaultCropData,
-            thumbnail: '', // Thumbnail will be loaded separately
-          };
-        });
-        setImages(loadedImages);
-      }
-    } catch (error) {
-      console.error('Error opening folder or reading images:', error);
+      await job();
+    } finally {
+      setBusy(null);
     }
   };
+  const handleOpenFolder = () => run('open', openFolder);
+  const current = currentImageIndex !== null ? images[currentImageIndex] : undefined;
+  // Exporting needs at least one version to write.
+  const canExport = !!current && current.data.versions.length > 0;
 
-  const handleExport = async () => {
-    if (images.length === 0) {
-      console.warn('No images to export.');
-      return;
-    }
-    // Implement actual export logic using export_versions
-    const currentImage = currentImageIndex !== null ? images[currentImageIndex] : undefined;
-    if (currentImage) {
-      try {
-        // For simplicity, let's assume output_dir is a fixed "exports" folder in the user's documents directory
-        // In a real app, you'd let the user select this.
-        const outputDir = await invoke('path_to_resource', { path: 'DOWNLOADS' }); // Example: using a Tauri path plugin
-        await invoke('export_versions', {
+  // Exporting opens a panel that says what will be written and where; the work happens when it is confirmed.
+  const [panel, setPanel] = useState<ExportScope | null>(null);
+
+  const runExport = async (scope: ExportScope, outputDir: string, layout: ExportLayout) => {
+    // Read the store now, not the values from the last render: a field that was being edited has just committed.
+    const { images: latest, currentImageIndex: index } = useImageStore.getState();
+    try {
+      if (scope === 'image') {
+        const currentImage = index !== null ? latest[index] : undefined;
+        if (!currentImage) return;
+        const results: VersionResult[] = await invoke('export_versions', {
           imagePath: currentImage.path,
           versions: currentImage.data.versions,
-          outputDir: `${outputDir}/ImageCropperExports`,
+          outputDir,
+          layout,
         });
-        console.log('Export completed!');
-      } catch (error) {
-        console.error('Error during export:', error);
+        setExportResults(results);
+      } else {
+        const perImage: ImageResult[] = await invoke('export_all', {
+          images: latest.map((i) => ({ path: i.path, versions: i.data.versions })),
+          outputDir,
+          layout,
+        });
+        const names = new Map(latest.map((i) => [i.path, i.name]));
+        setExportResults(
+          perImage.flatMap((img) =>
+            img.results.map((r) => ({ ...r, versionName: `${names.get(img.path) ?? img.path} / ${r.versionName}` })),
+          ),
+        );
       }
+      setExportFolder(outputDir);
+    } catch (error) {
+      console.error('Error during export:', error);
+      setExportResults([
+        { versionId: '', versionName: 'Export', folder: '', path: '', ok: false, error: String(error) },
+      ]);
     }
   };
 
-  const handleNextImage = () => {
-    if (currentImageIndex !== null && images.length > 0) {
-      const nextIndex = (currentImageIndex + 1) % images.length;
-      setCurrentImageIndex(nextIndex);
-    }
-  };
+  const handleExport = () => canExport && busy === null && setPanel('image');
+  const handleExportAll = () => images.length > 0 && busy === null && setPanel('all');
 
-  const handlePreviousImage = () => {
-    if (currentImageIndex !== null && images.length > 0) {
-      const prevIndex = (currentImageIndex - 1 + images.length) % images.length;
-      setCurrentImageIndex(prevIndex);
-    }
-  };
+  const step = useStepImage();
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const command = keyToCommand(e as unknown as Parameters<typeof keyToCommand>[0]);
+      if (command) {
+        e.preventDefault();
+        // Let a field being typed in commit its value first, so the action sees it.
+        if (command === 'export' || command === 'exportAll') (document.activeElement as HTMLElement | null)?.blur?.();
+        if (command === 'open') void handleOpenFolder();
+        else if (command === 'export') handleExport();
+        else if (command === 'exportAll') handleExportAll();
+        else if (command === 'undo' && current) undo(current.path);
+        else if (command === 'redo' && current) redo(current.path);
+        return;
+      }
+      const delta = keyToStep(e as unknown as Parameters<typeof keyToStep>[0]);
+      if (delta !== null) {
+        e.preventDefault();
+        step(delta);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  });
 
   return (
-    <div className="flex items-center justify-between p-4 bg-gray-800 text-white">
-      <h1 className="text-xl font-bold">Image Cropper</h1>
-      <div className="flex space-x-4">
-        <Button onClick={handleOpenFolder}>
-          Open Folder
-        </Button>
-        <Button onClick={handlePreviousImage} disabled={images.length === 0}>
-          Previous
-        </Button>
-        <Button onClick={handleNextImage} disabled={images.length === 0}>
-          Next
-        </Button>
-        <Button onClick={handleExport} disabled={images.length === 0}>
-          Export All
-        </Button>
-      </div>
-    </div>
+    <>
+      <header className="flex h-12 shrink-0 items-center gap-4 border-b border-line px-4">
+        <h1 className="font-display text-xl uppercase leading-none tracking-wide">Image Cropper</h1>
+        <div className="min-w-0 flex-1 truncate text-center text-xs text-smoke" aria-live="polite">
+          {busy === 'open' ? (
+            'Opening folder...'
+          ) : busy === 'export' ? (
+            'Exporting...'
+          ) : saveState === 'pending' ? (
+            'Saving...'
+          ) : saveState === 'saved' ? (
+            'All changes saved'
+          ) : saveState === 'error' ? (
+            <span className="text-danger">Could not save</span>
+          ) : null}
+        </div>
+        <div className="flex items-center gap-1.5">
+          <Button
+            variant="outline"
+            onClick={handleExportAll}
+            disabled={images.length === 0 || busy !== null}
+            title="Export every version of every image into a folder you choose (Ctrl+Shift+E)"
+          >
+            Export all images
+          </Button>
+          <Button
+            variant="primary"
+            onClick={handleExport}
+            disabled={!canExport || busy !== null}
+            title="Export every version of this image into a folder you choose (Ctrl+E)"
+          >
+            Export this image
+          </Button>
+        </div>
+      </header>
+      {panel && (
+        <ExportPanel
+          scope={panel}
+          onCancel={() => setPanel(null)}
+          onExport={(folder, layout) => {
+            const scope = panel;
+            setPanel(null);
+            void run('export', () => runExport(scope, folder, layout));
+          }}
+        />
+      )}
+      {exportResults.length > 0 && (
+        <section aria-label="Export results" className="shrink-0 border-b border-line bg-panel px-4 py-2 text-xs">
+          <div className="mb-1 flex items-center justify-between text-smoke">
+            <span>
+              {exportResults.filter((r) => r.ok).length} of {exportResults.length} saved
+              {exportFolder && <span> to {exportFolder}</span>}
+            </span>
+            <button type="button" className="text-smoke hover:text-white" onClick={() => setExportResults([])}>
+              Dismiss
+            </button>
+          </div>
+          <ul className="max-h-24 space-y-0.5 overflow-y-auto">
+            {exportResults.map((r, i) => (
+              <li key={`${r.versionId}-${i}`} className={r.ok ? 'text-paper' : 'text-danger'}>
+                {r.versionName}
+                <span className="ml-2 text-smoke">{r.ok ? r.path || r.folder : r.error}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {notices.length > 0 && (
+        <ul role="alert" className="shrink-0 space-y-0.5 border-b border-line bg-panel px-4 py-2 text-xs text-danger">
+          {notices.map((n) => (
+            <li key={n}>{n}</li>
+          ))}
+        </ul>
+      )}
+      {folderMessage && (
+        <p role="status" className="shrink-0 border-b border-line bg-panel px-4 py-2 text-xs text-smoke">
+          {folderMessage}
+        </p>
+      )}
+      {skippedEntries.length > 0 && (
+        <details className="shrink-0 border-b border-line bg-panel px-4 py-2 text-xs text-smoke">
+          <summary className="cursor-pointer hover:text-white">
+            {skippedEntries.length} file{skippedEntries.length === 1 ? '' : 's'} skipped
+          </summary>
+          <ul className="mt-1 space-y-0.5">
+            {skippedEntries.map((e) => (
+              <li key={e.name}>
+                <span className="text-paper">{e.name}</span> {e.reason}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </>
   );
 };
 

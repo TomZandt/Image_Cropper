@@ -1,5 +1,3 @@
-// src/types.ts
-
 export interface Crop {
   x: number;
   y: number;
@@ -8,8 +6,10 @@ export interface Crop {
 }
 
 export interface ExportSettings {
-  long_edge: number;
-  jpeg_quality: number;
+  longEdge: number;
+  jpegQuality: number;
+  /** Output format; absent means the same as the source image. */
+  format?: 'jpeg' | 'png';
 }
 
 export interface CropVersion {
@@ -22,12 +22,50 @@ export interface CropVersion {
 
 export interface ImageCropData {
   versions: CropVersion[];
-  activeVersionId: string;
+  /** The version being edited, or null when there are no versions. */
+  activeVersionId: string | null;
 }
 
 export interface ImageFile {
   path: string;
   name: string;
   data: ImageCropData;
-  thumbnail?: string; // Base64 thumbnail for display
+  /** Small image for the thumbnail rail. */
+  thumbnail?: string;
+  /** Larger image shown on the stage, so the crop is judged on a sharp picture. */
+  preview?: string;
+  originalWidth?: number;
+  originalHeight?: number;
+}
+
+/** Result of the thumbnail call: the preview plus the original size in source pixels. */
+export interface ThumbnailResult {
+  dataUrl: string;
+  originalWidth: number;
+  originalHeight: number;
+}
+
+export interface SkippedEntry {
+  name: string;
+  reason: string;
+}
+
+export interface ScanResult {
+  images: { path: string; name: string; data: ImageCropData; warning: string | null }[];
+  skipped: SkippedEntry[];
+}
+
+export interface VersionResult {
+  versionId: string;
+  versionName: string;
+  folder: string;
+  /** Full path of the file written; empty when nothing was written. */
+  path: string;
+  ok: boolean;
+  error: string | null;
+}
+
+export interface ImageResult {
+  path: string;
+  results: VersionResult[];
 }
