@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import { useEffect } from "react";
 import "./App.css";
 import Toolbar from "./components/Toolbar";
 import ImageList from "./components/ImageList";
@@ -6,7 +6,6 @@ import ImageCanvas from "./components/ImageCanvas";
 import VersionPanel from "./components/VersionPanel";
 import { useImageStore } from "./stores/imageStore";
 import { invoke } from "@tauri-apps/api/core";
-import { ImageFile } from "./types";
 
 function App() {
   const { images, currentImageIndex, updateImageCropData } = useImageStore();

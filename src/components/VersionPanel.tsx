@@ -7,7 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card'
 import { Button } from '../components/ui/button';
 
 const VersionPanel: React.FC = () => {
-  const { images, currentImageIndex, addCropVersion, setActiveVersion, deleteCropVersion, updateCropVersion } = useImageStore();
+  const { images, currentImageIndex, addCropVersion, setActiveVersion, deleteCropVersion } = useImageStore();
 
   const currentImage = currentImageIndex !== null ? images[currentImageIndex] : undefined;
   const activeVersion = currentImage?.data.versions.find(
