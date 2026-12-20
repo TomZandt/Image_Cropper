@@ -94,7 +94,10 @@ mod tests {
             let thumb = spawn_started(get_thumbnail(big.to_string_lossy().into_owned(), Some(256)));
             let listed = load_folder(folder).await.unwrap();
             assert_eq!(listed.images.len(), 1);
-            assert!(!thumb.inner().is_finished(), "decode should still be running");
+            assert!(
+                !thumb.inner().is_finished(),
+                "decode should still be running"
+            );
             let data = thumb.await.unwrap().unwrap();
             assert!(data.data_url.starts_with("data:image/png;base64,"));
         });
@@ -108,7 +111,9 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let big = write_large_png(dir.path());
         let small = dir.path().join("small.png");
-        image::RgbImage::from_pixel(40, 40, image::Rgb([1, 2, 3])).save(&small).unwrap();
+        image::RgbImage::from_pixel(40, 40, image::Rgb([1, 2, 3]))
+            .save(&small)
+            .unwrap();
         let folder = dir.path().to_path_buf();
         let out = dir.path().join("out");
         // Many versions of a 24 MP image keep the export busy for far longer than the
@@ -119,18 +124,38 @@ mod tests {
                 id: format!("v{i}"),
                 name: format!("V{i}"),
                 aspect: Aspect::Freeform,
-                crop: Crop { x: 0, y: 0, width: 6000, height: 4000 },
-                export: ExportSettings { long_edge: 0, jpeg_quality: 90, format: None },
+                crop: Crop {
+                    x: 0,
+                    y: 0,
+                    width: 6000,
+                    height: 4000,
+                },
+                export: ExportSettings {
+                    long_edge: 0,
+                    jpeg_quality: 90,
+                    format: None,
+                },
             })
             .collect();
 
         tauri::async_runtime::block_on(async move {
-            let export = spawn_started(export_all(vec![ImageExport { path: big, versions }], out));
+            let export = spawn_started(export_all(
+                vec![ImageExport {
+                    path: big,
+                    versions,
+                }],
+                out,
+            ));
             let listed = load_folder(folder).await.unwrap();
             assert_eq!(listed.images.len(), 2);
-            let thumb = get_thumbnail(small.to_string_lossy().into_owned(), Some(20)).await.unwrap();
+            let thumb = get_thumbnail(small.to_string_lossy().into_owned(), Some(20))
+                .await
+                .unwrap();
             assert_eq!((thumb.original_width, thumb.original_height), (40, 40));
-            assert!(!export.inner().is_finished(), "export should still be running");
+            assert!(
+                !export.inner().is_finished(),
+                "export should still be running"
+            );
             let results = export.await.unwrap().unwrap();
             assert!(results[0].results.iter().all(|r| r.ok));
         });
@@ -156,11 +181,17 @@ mod tests {
     fn thumbnail_is_scaled_to_the_requested_long_edge() {
         let dir = tempfile::tempdir().unwrap();
         let big = write_large_png(dir.path());
-        let thumb = tauri::async_runtime::block_on(get_thumbnail(big.to_string_lossy().into_owned(), Some(300))).unwrap();
+        let thumb = tauri::async_runtime::block_on(get_thumbnail(
+            big.to_string_lossy().into_owned(),
+            Some(300),
+        ))
+        .unwrap();
         assert_eq!((thumb.original_width, thumb.original_height), (6000, 4000));
         let b64 = thumb.data_url.split(',').nth(1).unwrap();
         use base64::Engine as _;
-        let bytes = base64::engine::general_purpose::STANDARD.decode(b64).unwrap();
+        let bytes = base64::engine::general_purpose::STANDARD
+            .decode(b64)
+            .unwrap();
         let img = image::load_from_memory(&bytes).unwrap();
         assert_eq!((img.width(), img.height()), (300, 200));
     }
@@ -169,14 +200,22 @@ mod tests {
     fn rotated_photo_thumbnail_is_upright_with_upright_dimensions() {
         let dir = tempfile::tempdir().unwrap();
         let src = crate::image_processing::test_support::write_oriented_jpeg(dir.path(), 6);
-        let thumb = tauri::async_runtime::block_on(get_thumbnail(src.to_string_lossy().into_owned(), None)).unwrap();
+        let thumb =
+            tauri::async_runtime::block_on(get_thumbnail(src.to_string_lossy().into_owned(), None))
+                .unwrap();
         assert_eq!((thumb.original_width, thumb.original_height), (32, 64));
         let b64 = thumb.data_url.split(',').nth(1).unwrap();
         use base64::Engine as _;
-        let bytes = base64::engine::general_purpose::STANDARD.decode(b64).unwrap();
+        let bytes = base64::engine::general_purpose::STANDARD
+            .decode(b64)
+            .unwrap();
         let img = image::load_from_memory(&bytes).unwrap();
         assert_eq!((img.width(), img.height()), (32, 64));
         let top = image::GenericImageView::get_pixel(&img, 16, 8);
-        assert!(top[0] > 200 && top[2] < 60, "top should be red, got {:?}", top);
+        assert!(
+            top[0] > 200 && top[2] < 60,
+            "top should be red, got {:?}",
+            top
+        );
     }
 }

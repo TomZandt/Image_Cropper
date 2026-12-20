@@ -1,13 +1,13 @@
-use tauri::command;
 use crate::image_jobs::run_blocking;
 use std::path::PathBuf;
+use tauri::command;
 
 pub use crate::sidecar::{CropVersion, ImageCropData, LoadedCropData, OutputFormat};
 use serde::Serialize;
 
+use rayon::prelude::*;
 use std::collections::HashSet;
 use std::fs;
-use rayon::prelude::*;
 
 #[command]
 pub async fn save_crop_data(path: String, data: ImageCropData) -> Result<(), String> {
@@ -46,7 +46,13 @@ const RESERVED: [&str; 22] = [
 fn sanitize_name(name: &str) -> String {
     let replaced: String = name
         .chars()
-        .map(|c| if c.is_control() || "<>:\"/\\|?*".contains(c) { '_' } else { c })
+        .map(|c| {
+            if c.is_control() || "<>:\"/\\|?*".contains(c) {
+                '_'
+            } else {
+                c
+            }
+        })
         .collect();
     let trimmed = replaced.trim_matches(|c| c == ' ' || c == '.');
     if trimmed.is_empty() {
@@ -83,11 +89,17 @@ pub async fn export_versions(
     versions: Vec<CropVersion>,
     output_dir: PathBuf,
 ) -> Result<Vec<VersionResult>, String> {
-    let image = ImageExport { path: crate::path_codec::decode(&image_path)?, versions };
+    let image = ImageExport {
+        path: crate::path_codec::decode(&image_path)?,
+        versions,
+    };
     run_blocking(move || export_versions_sync(image, output_dir)).await
 }
 
-fn export_versions_sync(image: ImageExport, output_dir: PathBuf) -> Result<Vec<VersionResult>, String> {
+fn export_versions_sync(
+    image: ImageExport,
+    output_dir: PathBuf,
+) -> Result<Vec<VersionResult>, String> {
     export_versions_tracked(image, &output_dir, &mut HashSet::new())
 }
 
@@ -97,7 +109,12 @@ fn create_output_dir(output_dir: &std::path::Path) -> Result<(), String> {
 }
 
 impl VersionResult {
-    fn new(version: &CropVersion, folder: String, path: String, outcome: Result<(), String>) -> Self {
+    fn new(
+        version: &CropVersion,
+        folder: String,
+        path: String,
+        outcome: Result<(), String>,
+    ) -> Self {
         VersionResult {
             version_id: version.id.clone(),
             version_name: version.name.clone(),
@@ -110,7 +127,12 @@ impl VersionResult {
 
     /// A result for a version that never got as far as writing a file.
     fn failed(version: &CropVersion, error: &str) -> Self {
-        Self::new(version, String::new(), String::new(), Err(error.to_string()))
+        Self::new(
+            version,
+            String::new(),
+            String::new(),
+            Err(error.to_string()),
+        )
     }
 }
 
@@ -124,7 +146,10 @@ fn export_versions_tracked(
 ) -> Result<Vec<VersionResult>, String> {
     create_output_dir(output_dir)?;
 
-    let ImageExport { path: image_path, versions } = image;
+    let ImageExport {
+        path: image_path,
+        versions,
+    } = image;
     let file_name = image_path
         .file_name()
         .ok_or_else(|| "Invalid image path".to_string())?
@@ -136,10 +161,11 @@ fn export_versions_tracked(
         .iter()
         .zip(folders)
         .map(|(version, folder)| {
-            let named = output_name_and_format(&file_name, version.export.format).map(|(name, format)| {
-                let name = unique_file_name(&name.to_string_lossy(), &folder, used);
-                (name, format)
-            });
+            let named =
+                output_name_and_format(&file_name, version.export.format).map(|(name, format)| {
+                    let name = unique_file_name(&name.to_string_lossy(), &folder, used);
+                    (name, format)
+                });
             (version, folder, named)
         })
         .collect();
@@ -151,7 +177,12 @@ fn export_versions_tracked(
                 let dir = output_dir.join(&folder);
                 let target = dir.join(&name);
                 let outcome = write_version_file(&image_path, &dir, &target, version, format);
-                VersionResult::new(version, folder, target.to_string_lossy().into_owned(), outcome)
+                VersionResult::new(
+                    version,
+                    folder,
+                    target.to_string_lossy().into_owned(),
+                    outcome,
+                )
             }
             Err(e) => VersionResult::new(version, folder, String::new(), Err(e)),
         })
@@ -161,8 +192,14 @@ fn export_versions_tracked(
 /// `name` made unique inside `folder` (case-insensitively): "a.jpg" -> "a (2).jpg".
 fn unique_file_name(name: &str, folder: &str, used: &mut HashSet<(String, String)>) -> String {
     let path = std::path::Path::new(name);
-    let stem = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
-    let ext = path.extension().map(|e| format!(".{}", e.to_string_lossy())).unwrap_or_default();
+    let stem = path
+        .file_stem()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let ext = path
+        .extension()
+        .map(|e| format!(".{}", e.to_string_lossy()))
+        .unwrap_or_default();
     let key = |n: &str| (folder.to_lowercase(), n.to_lowercase());
     let mut candidate = name.to_string();
     let mut i = 2;
@@ -193,11 +230,17 @@ pub struct ImageResult {
 /// Export every version of every image. Failures are collected per version,
 /// never short-circuiting the rest.
 #[command]
-pub async fn export_all(images: Vec<ImageExport>, output_dir: PathBuf) -> Result<Vec<ImageResult>, String> {
+pub async fn export_all(
+    images: Vec<ImageExport>,
+    output_dir: PathBuf,
+) -> Result<Vec<ImageResult>, String> {
     run_blocking(move || export_all_sync(images, output_dir)).await
 }
 
-fn export_all_sync(images: Vec<ImageExport>, output_dir: PathBuf) -> Result<Vec<ImageResult>, String> {
+fn export_all_sync(
+    images: Vec<ImageExport>,
+    output_dir: PathBuf,
+) -> Result<Vec<ImageResult>, String> {
     create_output_dir(&output_dir)?;
     let mut used = HashSet::new();
     Ok(images
@@ -205,9 +248,13 @@ fn export_all_sync(images: Vec<ImageExport>, output_dir: PathBuf) -> Result<Vec<
         .map(|image| {
             let path = image.path.clone();
             let versions = image.versions.clone();
-            let results = export_versions_tracked(image, &output_dir, &mut used).unwrap_or_else(|e| {
-                versions.iter().map(|v| VersionResult::failed(v, &e)).collect()
-            });
+            let results =
+                export_versions_tracked(image, &output_dir, &mut used).unwrap_or_else(|e| {
+                    versions
+                        .iter()
+                        .map(|v| VersionResult::failed(v, &e))
+                        .collect()
+                });
             ImageResult { path, results }
         })
         .collect())
@@ -248,7 +295,11 @@ fn write_version_file(
         return Err("Crop is empty".to_string());
     }
     fs::create_dir_all(dir).map_err(|e| format!("Failed to create folder: {e}"))?;
-    let job = image_processing::RenderJob { crop: &version.crop, export: &version.export, format };
+    let job = image_processing::RenderJob {
+        crop: &version.crop,
+        export: &version.export,
+        format,
+    };
     image_processing::process_and_save_image(image_path, target, &job).map_err(|e| e.to_string())
 }
 
@@ -279,8 +330,17 @@ mod export_tests {
             id: name.into(),
             name: name.into(),
             aspect: crate::sidecar::Aspect::Freeform,
-            crop: Crop { x, y, width: 10, height: 10 },
-            export: ExportSettings { long_edge: 0, jpeg_quality: 95, format },
+            crop: Crop {
+                x,
+                y,
+                width: 10,
+                height: 10,
+            },
+            export: ExportSettings {
+                long_edge: 0,
+                jpeg_quality: 95,
+                format,
+            },
         }
     }
 
@@ -289,7 +349,14 @@ mod export_tests {
         let src = quadrant_png(dir.path(), "photo.png", false);
         let out = dir.path().join("out");
         let versions = names.iter().map(|n| crop_version(n, 0, 0, None)).collect();
-        let res = export_versions_sync(ImageExport { path: src, versions }, out.clone()).unwrap();
+        let res = export_versions_sync(
+            ImageExport {
+                path: src,
+                versions,
+            },
+            out.clone(),
+        )
+        .unwrap();
         (dir, out, res)
     }
 
@@ -307,13 +374,21 @@ mod export_tests {
         assert!(res.iter().all(|r| r.ok), "{res:?}");
         // nothing escaped the output folder
         assert!(!out.parent().unwrap().join("evil").exists());
-        let mut dirs: Vec<String> = fs::read_dir(&out).unwrap()
-            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect();
+        let mut dirs: Vec<String> = fs::read_dir(&out)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
         dirs.sort();
         assert_eq!(dirs.len(), 5);
         for d in &dirs {
-            assert!(!d.contains(['<', '>', ':', '"', '/', '\\', '|', '?', '*']), "{d}");
-            assert!(!d.ends_with('.') && !d.ends_with(' ') && !d.is_empty(), "{d:?}");
+            assert!(
+                !d.contains(['<', '>', ':', '"', '/', '\\', '|', '?', '*']),
+                "{d}"
+            );
+            assert!(
+                !d.ends_with('.') && !d.ends_with(' ') && !d.is_empty(),
+                "{d:?}"
+            );
             assert!(!d.eq_ignore_ascii_case("con"), "{d}");
         }
     }
@@ -334,11 +409,27 @@ mod export_tests {
         let src = quadrant_png(dir.path(), "photo.png", false);
         let out = dir.path().join("out");
         let empty_crop = CropVersion {
-            crop: Crop { x: 0, y: 0, width: 0, height: 10 },
+            crop: Crop {
+                x: 0,
+                y: 0,
+                width: 0,
+                height: 10,
+            },
             ..crop_version("Bad", 0, 0, None)
         };
-        let versions = vec![crop_version("Good", 0, 0, None), empty_crop, crop_version("Also good", 0, 0, None)];
-        let res = export_versions_sync(ImageExport { path: src, versions }, out.clone()).unwrap();
+        let versions = vec![
+            crop_version("Good", 0, 0, None),
+            empty_crop,
+            crop_version("Also good", 0, 0, None),
+        ];
+        let res = export_versions_sync(
+            ImageExport {
+                path: src,
+                versions,
+            },
+            out.clone(),
+        )
+        .unwrap();
         assert_eq!(res.len(), 3);
         assert!(res[0].ok && !res[1].ok && res[2].ok);
         assert!(res[1].error.is_some());
@@ -350,13 +441,27 @@ mod export_tests {
         let dir = tempfile::tempdir().unwrap();
         let src = quadrant_png(dir.path(), "q.png", false);
         let out = dir.path().join("out");
-        let versions = vec![crop_version("TR", 25, 2, None), crop_version("BL", 3, 30, None)];
-        let res = export_versions_sync(ImageExport { path: src, versions }, out.clone()).unwrap();
+        let versions = vec![
+            crop_version("TR", 25, 2, None),
+            crop_version("BL", 3, 30, None),
+        ];
+        let res = export_versions_sync(
+            ImageExport {
+                path: src,
+                versions,
+            },
+            out.clone(),
+        )
+        .unwrap();
         assert!(res.iter().all(|r| r.ok), "{res:?}");
-        let tr = image::open(out.join("TR").join("q.png")).unwrap().to_rgba8();
+        let tr = image::open(out.join("TR").join("q.png"))
+            .unwrap()
+            .to_rgba8();
         assert_eq!((tr.width(), tr.height()), (10, 10));
         assert!(tr.pixels().all(|p| p.0 == [0, 255, 0, 255]));
-        let bl = image::open(out.join("BL").join("q.png")).unwrap().to_rgba8();
+        let bl = image::open(out.join("BL").join("q.png"))
+            .unwrap()
+            .to_rgba8();
         assert!(bl.pixels().all(|p| p.0 == [0, 0, 255, 255]));
     }
 
@@ -365,21 +470,38 @@ mod export_tests {
         let dir = tempfile::tempdir().unwrap();
         let src = quadrant_png(dir.path(), "a.png", true);
         let out = dir.path().join("out");
-        let res = export_versions_sync(ImageExport { path: src, versions: vec![crop_version("J", 25, 2, Some(OutputFormat::Jpeg))] }, out.clone())
+        let res = export_versions_sync(
+            ImageExport {
+                path: src,
+                versions: vec![crop_version("J", 25, 2, Some(OutputFormat::Jpeg))],
+            },
+            out.clone(),
+        )
         .unwrap();
         assert!(res[0].ok, "{res:?}");
         let f = out.join("J").join("a.jpg");
         assert!(f.is_file());
-        assert_eq!(image::guess_format(&fs::read(&f).unwrap()).unwrap(), image::ImageFormat::Jpeg);
+        assert_eq!(
+            image::guess_format(&fs::read(&f).unwrap()).unwrap(),
+            image::ImageFormat::Jpeg
+        );
     }
 
     #[test]
     fn jpeg_source_can_export_as_png() {
         let dir = tempfile::tempdir().unwrap();
         let src = dir.path().join("p.jpg");
-        image::RgbImage::from_pixel(40, 40, image::Rgb([9, 9, 9])).save(&src).unwrap();
+        image::RgbImage::from_pixel(40, 40, image::Rgb([9, 9, 9]))
+            .save(&src)
+            .unwrap();
         let out = dir.path().join("out");
-        let res = export_versions_sync(ImageExport { path: src, versions: vec![crop_version("P", 0, 0, Some(OutputFormat::Png))] }, out.clone())
+        let res = export_versions_sync(
+            ImageExport {
+                path: src,
+                versions: vec![crop_version("P", 0, 0, Some(OutputFormat::Png))],
+            },
+            out.clone(),
+        )
         .unwrap();
         assert!(res[0].ok, "{res:?}");
         assert!(out.join("P").join("p.png").is_file());
@@ -393,9 +515,21 @@ mod export_tests {
         let missing = dir.path().join("missing.png");
         let out = dir.path().join("out");
         let jobs = vec![
-            ImageExport { path: a, versions: vec![crop_version("V1", 0, 0, None), crop_version("V2", 25, 25, None)] },
-            ImageExport { path: missing, versions: vec![crop_version("V1", 0, 0, None)] },
-            ImageExport { path: b, versions: vec![crop_version("V1", 0, 0, None)] },
+            ImageExport {
+                path: a,
+                versions: vec![
+                    crop_version("V1", 0, 0, None),
+                    crop_version("V2", 25, 25, None),
+                ],
+            },
+            ImageExport {
+                path: missing,
+                versions: vec![crop_version("V1", 0, 0, None)],
+            },
+            ImageExport {
+                path: b,
+                versions: vec![crop_version("V1", 0, 0, None)],
+            },
         ];
         let res = export_all_sync(jobs, out.clone()).unwrap();
         assert_eq!(res.len(), 3);
@@ -414,31 +548,60 @@ mod export_tests {
         let sub = dir.path().join("sub");
         fs::create_dir(&sub).unwrap();
         let upper = quadrant_png(&sub, "A.png", false);
-        let jobs = |p: PathBuf| ImageExport { path: p, versions: vec![crop_version("V", 0, 0, Some(OutputFormat::Jpeg))] };
+        let jobs = |p: PathBuf| ImageExport {
+            path: p,
+            versions: vec![crop_version("V", 0, 0, Some(OutputFormat::Jpeg))],
+        };
         let out = dir.path().join("out");
         // a.png and A.png both become *.jpg in folder V; a second image with the same name too
-        let res = export_all_sync(vec![jobs(a_png.clone()), jobs(upper), jobs(a_png)], out.clone()).unwrap();
-        assert!(res.iter().all(|i| i.results.iter().all(|r| r.ok)), "{res:?}");
-        let mut names: Vec<String> = fs::read_dir(out.join("V")).unwrap()
-            .map(|e| e.unwrap().file_name().to_string_lossy().to_lowercase()).collect();
+        let res = export_all_sync(
+            vec![jobs(a_png.clone()), jobs(upper), jobs(a_png)],
+            out.clone(),
+        )
+        .unwrap();
+        assert!(
+            res.iter().all(|i| i.results.iter().all(|r| r.ok)),
+            "{res:?}"
+        );
+        let mut names: Vec<String> = fs::read_dir(out.join("V"))
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().to_lowercase())
+            .collect();
         names.sort();
         assert_eq!(names, vec!["a (2).jpg", "a (3).jpg", "a.jpg"]);
-        let written: std::collections::HashSet<_> =
-            res.iter().flat_map(|i| i.results.iter().map(|r| r.path.to_lowercase())).collect();
+        let written: std::collections::HashSet<_> = res
+            .iter()
+            .flat_map(|i| i.results.iter().map(|r| r.path.to_lowercase()))
+            .collect();
         assert_eq!(written.len(), 3);
     }
 
     #[test]
     fn name_rules_match_the_shared_fixture() {
         let fixture: serde_json::Value =
-            serde_json::from_str(include_str!("../../src/lib/file-name-rules-fixture.json")).unwrap();
+            serde_json::from_str(include_str!("../../src/lib/file-name-rules-fixture.json"))
+                .unwrap();
         for c in fixture["names"].as_array().unwrap() {
             let name = c["name"].as_str().unwrap();
-            assert_eq!(sanitize_name(name), c["folder"].as_str().unwrap(), "{name:?}");
+            assert_eq!(
+                sanitize_name(name),
+                c["folder"].as_str().unwrap(),
+                "{name:?}"
+            );
         }
         for c in fixture["unique"].as_array().unwrap() {
-            let names: Vec<&str> = c["names"].as_array().unwrap().iter().map(|n| n.as_str().unwrap()).collect();
-            let expected: Vec<&str> = c["result"].as_array().unwrap().iter().map(|n| n.as_str().unwrap()).collect();
+            let names: Vec<&str> = c["names"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|n| n.as_str().unwrap())
+                .collect();
+            let expected: Vec<&str> = c["result"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|n| n.as_str().unwrap())
+                .collect();
             assert_eq!(safe_unique_names(names.into_iter()), expected);
         }
     }
