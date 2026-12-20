@@ -10,6 +10,8 @@ import { useImageStore } from '../stores/imageStore';
 import { ImageFile } from '../types';
 import { centeredView, clampToBounds, fitToContainer, sourceToView, viewToSource, zoomAt, ViewTransform } from '../lib/crop';
 import { Button } from './ui/button';
+import GridOverlay from './GridOverlay';
+import GridToggles from './GridToggles';
 
 const MIN_SIZE = 5; // view pixels
 
@@ -101,6 +103,7 @@ const ImageCanvas: React.FC = () => {
         <div className="text-gray-400">Select an image to start cropping.</div>
       ) : (
         <>
+        <GridToggles />
         <Button
           variant="secondary"
           size="sm"
@@ -149,6 +152,7 @@ const ImageCanvas: React.FC = () => {
               }}
               onTransformEnd={commit}
             />
+            <GridOverlay rectRef={rectRef} cropRect={cropRect} />
             <Transformer
               ref={trRef}
               rotateEnabled={false}

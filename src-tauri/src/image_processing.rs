@@ -1,6 +1,6 @@
 // src-tauri/src/image_processing.rs
 use image::{io::Reader as ImageReader, DynamicImage, GenericImageView, ImageFormat};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use anyhow::{Result, anyhow};
 use std::fs::File;
 use image::codecs::jpeg::JpegEncoder;
@@ -20,6 +20,36 @@ pub fn resize_to_long_edge(img: DynamicImage, long_edge: u32) -> DynamicImage {
     img.resize(new_width, new_height, image::imageops::FilterType::Lanczos3)
 }
 
+/// Read the EXIF orientation tag (1..=8); 1 (no change) when absent or unreadable.
+fn exif_orientation(path: &Path) -> u32 {
+    let Ok(file) = File::open(path) else { return 1 };
+    let mut reader = std::io::BufReader::new(file);
+    exif::Reader::new()
+        .read_from_container(&mut reader)
+        .ok()
+        .and_then(|e| {
+            e.get_field(exif::Tag::Orientation, exif::In::PRIMARY)
+                .and_then(|f| f.value.get_uint(0))
+        })
+        .unwrap_or(1)
+}
+
+/// Decode an image and apply its EXIF orientation, so every caller (thumbnail,
+/// crop, export) works in the same upright pixel space.
+pub fn open_upright(path: &Path) -> Result<DynamicImage> {
+    let img = ImageReader::open(path)?.decode()?;
+    Ok(match exif_orientation(path) {
+        2 => img.fliph(),
+        3 => img.rotate180(),
+        4 => img.flipv(),
+        5 => img.rotate90().fliph(),
+        6 => img.rotate90(),
+        7 => img.rotate270().fliph(),
+        8 => img.rotate270(),
+        _ => img,
+    })
+}
+
 #[allow(clippy::too_many_arguments)] // TODO: take &Crop and &ExportSettings instead
 pub fn process_and_save_image(
     source_path: &PathBuf,
@@ -31,8 +61,7 @@ pub fn process_and_save_image(
     long_edge: u32,
     jpeg_quality: u8,
 ) -> Result<()> {
-    let img = ImageReader::open(source_path)?
-        .decode()?;
+    let img = open_upright(source_path)?;
 
     let cropped_img = img.crop_imm(x, y, width, height);
 
@@ -58,4 +87,58 @@ pub fn process_and_save_image(
     }
 
     Ok(())
+}
+
+#[cfg(test)]
+pub mod test_support {
+    use std::path::{Path, PathBuf};
+
+    /// A 64x32 JPEG (left half red, right half blue) carrying the given EXIF
+    /// orientation tag, written by hand into an APP1 segment.
+    pub fn write_oriented_jpeg(dir: &Path, orientation: u16) -> PathBuf {
+        let mut plain = std::io::Cursor::new(Vec::new());
+        let img = image::RgbImage::from_fn(64, 32, |x, _| {
+            if x < 32 { image::Rgb([255, 0, 0]) } else { image::Rgb([0, 0, 255]) }
+        });
+        image::DynamicImage::ImageRgb8(img)
+            .write_to(&mut plain, image::ImageFormat::Jpeg)
+            .unwrap();
+        let jpeg = plain.into_inner();
+
+        let mut tiff: Vec<u8> = b"MM\0\x2a\0\0\0\x08".to_vec();
+        tiff.extend_from_slice(&[0, 1]); // one IFD entry
+        tiff.extend_from_slice(&[0x01, 0x12, 0, 3, 0, 0, 0, 1]); // Orientation, SHORT, 1
+        tiff.extend_from_slice(&orientation.to_be_bytes());
+        tiff.extend_from_slice(&[0, 0, 0, 0, 0, 0]); // pad value + next IFD = 0
+        let mut app1 = b"Exif\0\0".to_vec();
+        app1.extend(tiff);
+        let len = (app1.len() + 2) as u16;
+
+        let mut out = vec![0xFF, 0xD8, 0xFF, 0xE1];
+        out.extend_from_slice(&len.to_be_bytes());
+        out.extend(app1);
+        out.extend_from_slice(&jpeg[2..]);
+        let path = dir.join(format!("rot{}.jpg", orientation));
+        std::fs::write(&path, out).unwrap();
+        path
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use image::GenericImageView;
+
+    #[test]
+    fn export_crops_the_upright_image() {
+        let dir = tempfile::tempdir().unwrap();
+        let src = test_support::write_oriented_jpeg(dir.path(), 6);
+        // Upright image is 32x64: red on top, blue below. Crop the bottom half.
+        let out = dir.path().join("out.png");
+        process_and_save_image(&src, &out, 0, 32, 32, 32, 0, 90).unwrap();
+        let img = image::open(&out).unwrap();
+        assert_eq!(img.dimensions(), (32, 32));
+        let p = img.get_pixel(16, 16);
+        assert!(p[2] > 200 && p[0] < 60, "expected blue, got {:?}", p);
+    }
 }
