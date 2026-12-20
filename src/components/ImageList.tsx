@@ -31,7 +31,11 @@ const ImageList: React.FC = () => {
                   <span className="flex h-9 w-12 shrink-0 items-center justify-center overflow-hidden bg-stage portrait:h-16 portrait:w-full">
                     {image.thumbnail && <img src={image.thumbnail} alt="" className="h-full w-full object-cover" />}
                   </span>
-                  <span className="truncate text-xs">{image.name}</span>
+                  <span className="flex min-w-0 text-xs" title={image.name}>
+                    {/* Keep the end of the name visible: long names often differ only there. */}
+                    <span className="truncate">{image.name.slice(0, -TAIL)}</span>
+                    <span className="shrink-0">{image.name.slice(-TAIL)}</span>
+                  </span>
                 </button>
               </li>
             );
@@ -41,5 +45,7 @@ const ImageList: React.FC = () => {
     </nav>
   );
 };
+
+const TAIL = 12;
 
 export default ImageList;
