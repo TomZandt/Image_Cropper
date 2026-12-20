@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import Marquee from './Marquee';
 import { useImageStore, getActiveVersion } from '../stores/imageStore';
 import { CropVersion, Crop, ExportSettings } from '../types';
 import { v4 as uuidv4 } from 'uuid';
@@ -160,10 +161,11 @@ const VersionPanel: React.FC = () => {
                     <button
                       type="button"
                       aria-current={on}
+                      data-marquee-host
                       onClick={() => handleSetActiveVersion(version.id)}
                       className="min-w-0 flex-1 px-3 py-2 text-left"
                     >
-                      <span className={`block truncate text-[13px] ${on ? 'text-lime' : 'text-paper'}`}>{version.name}</span>
+                      <Marquee text={version.name} className={`text-[13px] ${on ? 'text-lime' : 'text-paper'}`} />
                       <span className="block truncate text-xs text-smoke">
                         {version.aspect}, {version.export.longEdge} px
                       </span>

@@ -4,6 +4,7 @@ import { ImageFile } from '../types';
 import { fullCrop } from '../lib/crop';
 import { useOpenFolder } from '../lib/useOpenFolder';
 import { Button } from './ui/button';
+import { middleEllipsis } from '../lib/display-name';
 
 // An image counts as cropped once any version differs from the whole picture.
 function isCropped(image: ImageFile): boolean {
@@ -27,10 +28,10 @@ const ImageList: React.FC = () => {
       <div className="flex h-9 shrink-0 items-center justify-between border-b border-line pl-3 pr-1.5 text-xs text-smoke portrait:h-8">
         <span title="Left and Right arrow keys move between images">
           Images
-          {currentImageIndex !== null && <span className="ml-2 tabular-nums">{currentImageIndex + 1} of {images.length}</span>}
+          {currentImageIndex !== null && <span className="ml-2 whitespace-nowrap tabular-nums">{currentImageIndex + 1} of {images.length}</span>}
         </span>
         {images.length > 0 && (
-          <Button variant="ghost" size="sm" onClick={openFolder} title="Open a different folder (Ctrl+O)">
+          <Button variant="ghost" size="sm" className="hidden portrait:inline-flex" onClick={openFolder} title="Open a different folder (Ctrl+O)">
             Open folder
           </Button>
         )}
@@ -38,43 +39,49 @@ const ImageList: React.FC = () => {
       {images.length === 0 ? (
         <p className="p-3 text-xs text-smoke">Images from the folder you open appear here.</p>
       ) : (
-        <ul className="flex min-h-0 flex-1 flex-col overflow-y-auto portrait:flex-row portrait:overflow-x-auto portrait:overflow-y-hidden">
+        <ul className="grid min-h-0 flex-1 grid-cols-2 content-start gap-1.5 overflow-y-auto p-1.5 portrait:flex portrait:grid-cols-none portrait:overflow-x-auto portrait:overflow-y-hidden">
           {images.map((image: ImageFile, index: number) => {
             const on = index === currentImageIndex;
             return (
-              <li key={image.path} className="portrait:shrink-0">
+              <li key={image.path} className="min-w-0 portrait:w-28 portrait:shrink-0">
                 <button
                   type="button"
                   aria-current={on}
+                  data-marquee-host
                   onClick={() => setCurrentImageIndex(index)}
-                  className={`flex w-full items-center gap-2.5 border-l-2 px-3 py-1.5 text-left transition-colors portrait:h-full portrait:w-28 portrait:flex-col portrait:items-stretch portrait:gap-1 portrait:border-b-2 portrait:border-l-0 portrait:px-2 portrait:py-2 ${
+                  className={`flex w-full flex-col gap-1 border-b-2 p-1.5 text-left transition-colors ${
                     on ? 'border-lime bg-[#1e1e1e] text-lime' : 'border-transparent text-paper/80 hover:bg-[#1e1e1e] hover:text-white'
                   }`}
                 >
-                  <span className="flex h-10 w-12 shrink-0 items-center justify-center overflow-hidden bg-stage portrait:h-14 portrait:w-full">
-                    {image.thumbnail && <img src={image.thumbnail} alt="" className="h-full w-full object-cover" />}
+                  {/* The whole picture, not a crop of it: the shape matters when you are cropping. */}
+                  <span className="flex aspect-[4/3] w-full items-center justify-center overflow-hidden bg-stage">
+                    {image.thumbnail && <img src={image.thumbnail} alt="" className="max-h-full max-w-full" />}
                   </span>
-                  <span className="flex min-w-0 flex-col gap-0.5">
-                    <span className="flex min-w-0 text-xs" title={image.name}>
-                      {/* Keep the end of the name visible: long names often differ only there. */}
-                      <span className="truncate">{image.name.slice(0, -TAIL)}</span>
-                      <span className="shrink-0">{image.name.slice(-TAIL)}</span>
-                    </span>
-                    <span className="truncate text-[11px] text-smoke">
-                      {image.data.versions.length} {image.data.versions.length === 1 ? 'version' : 'versions'}
-                      {isCropped(image) && <span className="text-paper/80"> | cropped</span>}
-                    </span>
+                  <span className="break-all text-[11px] leading-snug" title={image.name}>
+                    {middleEllipsis(image.name, NAME_CHARS)}
                   </span>
+                  {(image.data.versions.length > 1 || isCropped(image)) && (
+                    <span className="flex flex-wrap gap-x-2 text-[11px] leading-snug text-smoke">
+                      {image.data.versions.length > 1 && <span>{image.data.versions.length} versions</span>}
+                      {isCropped(image) && <span className="text-paper/80">cropped</span>}
+                    </span>
+                  )}
                 </button>
               </li>
             );
           })}
         </ul>
       )}
+      {images.length > 0 && (
+        <Button variant="ghost" className="m-1.5 shrink-0 portrait:hidden" onClick={openFolder} title="Open a different folder (Ctrl+O)">
+          Open another folder
+        </Button>
+      )}
     </nav>
   );
 };
 
-const TAIL = 14;
+// Two lines of a thumbnail cell hold about this many characters of a file name.
+const NAME_CHARS = 20;
 
 export default ImageList;

@@ -226,7 +226,7 @@ const ImageCanvas: React.FC = () => {
           </div>
         )}
         {imageFile && cropRect && activeVersion && (
-          <div className="pointer-events-none absolute inset-x-3 bottom-2 flex items-end justify-between gap-3 text-xs">
+          <div className="pointer-events-none absolute inset-x-3 bottom-2 flex flex-wrap items-end justify-between gap-x-3 gap-y-1.5 text-xs">
             <div className="flex items-end gap-2">
               <p className="whitespace-nowrap border border-line bg-stage/85 px-2 py-1 text-paper/90" aria-label="Crop size">
                 {Math.round(activeVersion.crop.width)} x {Math.round(activeVersion.crop.height)} px
