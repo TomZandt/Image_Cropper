@@ -7,7 +7,6 @@ mod sidecar;
 
 use tauri_plugin_dialog::DialogExt;
 
-// Tauri command to open a folder selection dialog
 #[tauri::command]
 async fn select_folder(app_handle: tauri::AppHandle, default_path: Option<String>) -> Option<String> {
     // async commands run off the main thread, so the dialog can use it while we wait
@@ -23,8 +22,7 @@ async fn select_folder(app_handle: tauri::AppHandle, default_path: Option<String
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        .plugin(tauri_plugin_opener::init())
-        .plugin(tauri_plugin_dialog::init()) // Initialize the dialog plugin
+        .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
             select_folder,
             image_jobs::get_thumbnail,
