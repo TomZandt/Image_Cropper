@@ -19,14 +19,25 @@ Scopes in use: `app`, `canvas`, `crop`, `editor`, `export`, `jobs`, `scan`, `sid
 Merge PRs by **squash**, with the PR title as the commit message. CI lints the
 title.
 
+## How work reaches a release
+
+1. **Branch.** Everyone, people and agents alike, works on a branch and opens a pull request into `main`.
+   CI must pass (lint, then Linux, macOS and Windows), and the PR title is a Conventional Commit. PRs are squash-merged.
+2. **`main` is the live development line.** Merging to `main` does not release anything.
+3. **Try it before releasing.** Build locally with `npm run tauri build` from `main` or from any branch. To get
+   installers for all three systems without a local setup, run **Actions > Test build > Run workflow** and pick a
+   branch, tag or commit. The files are attached to that run for 14 days and are unsigned.
+4. **Release when ready.** After each merge, release-please keeps one open pull request titled "chore: release X.Y.Z",
+   with the next version worked out from the Conventional Commits since the last tag, and the changelog. That pull
+   request is the release button: merging it tags `vX.Y.Z`, publishes the GitHub release and attaches the Linux,
+   macOS and Windows installers (`.github/workflows/release.yml`). Leave it open until you want to ship.
+
 ## Versions: Semantic Versioning
 
-`MAJOR.MINOR.PATCH`. Nobody edits version numbers by hand: release-please
-reads the commits on `main`, opens a "release PR" with the bump and
-`CHANGELOG.md`, and merging it tags `vX.Y.Z`, publishes the GitHub release and
-attaches Linux, macOS and Windows installers (`.github/workflows/release.yml`).
-`package.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock` and
-`src-tauri/tauri.conf.json` are kept in step by that PR.
+`MAJOR.MINOR.PATCH`. Nobody edits version numbers by hand. `feat` raises the minor version, `fix` the patch, and a
+breaking change the major (while below 1.0, a breaking change raises the minor). `package.json`,
+`src-tauri/Cargo.toml`, `src-tauri/Cargo.lock` and `src-tauri/tauri.conf.json` are kept in step by the release pull request.
+
 
 ## Multi-OS rules
 
