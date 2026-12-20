@@ -1,6 +1,6 @@
 // src/components/VersionPanel.tsx
 import React from 'react';
-import { useImageStore } from '../stores/imageStore';
+import { useImageStore, getActiveVersion } from '../stores/imageStore';
 import { CropVersion, Crop, ExportSettings } from '../types';
 import { v4 as uuidv4 } from 'uuid'; // For generating unique IDs
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
@@ -10,9 +10,7 @@ const VersionPanel: React.FC = () => {
   const { images, currentImageIndex, addCropVersion, setActiveVersion, deleteCropVersion } = useImageStore();
 
   const currentImage = currentImageIndex !== null ? images[currentImageIndex] : undefined;
-  const activeVersion = currentImage?.data.versions.find(
-    (v) => v.id === currentImage.data.activeVersionId
-  );
+  const activeVersion = currentImage && getActiveVersion(currentImage.data);
 
   const handleAddVersion = () => {
     if (currentImage) {

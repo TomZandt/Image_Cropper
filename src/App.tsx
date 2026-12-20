@@ -4,12 +4,12 @@ import Toolbar from "./components/Toolbar";
 import ImageList from "./components/ImageList";
 import ImageCanvas from "./components/ImageCanvas";
 import VersionPanel from "./components/VersionPanel";
-import { useImageStore } from "./stores/imageStore";
+import { useImageStore, getActiveVersion } from "./stores/imageStore";
 import { invoke } from "@tauri-apps/api/core";
 import type { ThumbnailResult } from "./types";
 
 function App() {
-  const { images, currentImageIndex, updateImageCropData } = useImageStore();
+  const { images, currentImageIndex, setActiveCrop, setImageThumbnail } = useImageStore();
   const currentImage = currentImageIndex !== null ? images[currentImageIndex] : undefined;
 
   // Effect to load thumbnail for the current image
@@ -21,22 +21,14 @@ function App() {
             path: currentImage.path,
             maxDimension: 200, // Smaller dimension for thumbnail
           });
-          // Update the specific image's thumbnail in the store
-          useImageStore.setState((state) => {
-            const imageToUpdate = state.images.find((img) => img.path === currentImage.path);
-            if (imageToUpdate) {
-              imageToUpdate.thumbnail = thumb.dataUrl;
-              imageToUpdate.originalWidth = thumb.originalWidth;
-              imageToUpdate.originalHeight = thumb.originalHeight;
-            }
-          });
+          setImageThumbnail(currentImage.path, thumb.dataUrl, thumb.originalWidth, thumb.originalHeight);
         } catch (error) {
           console.error("Failed to load thumbnail as base64:", error);
         }
       }
     }
     loadThumbnail();
-  }, [currentImage]);
+  }, [currentImage, setImageThumbnail]);
 
   // Effect to update the crop data in the store when the image dimensions are known
   useEffect(() => {
@@ -44,24 +36,14 @@ function App() {
       const img: HTMLImageElement = new window.Image();
       img.src = currentImage.thumbnail;
       img.onload = () => {
-        const activeVersion = currentImage.data.versions.find(
-          (v) => v.id === currentImage.data.activeVersionId
-        );
+        const activeVersion = getActiveVersion(currentImage.data);
         if (activeVersion && activeVersion.crop.width === 0 && activeVersion.crop.height === 0) {
           // Initialize crop to full image if not set
-          const updatedVersions = currentImage.data.versions.map((v) =>
-            v.id === currentImage.data.activeVersionId
-              ? { ...v, crop: { x: 0, y: 0, width: img.width, height: img.height } }
-              : v
-          );
-          updateImageCropData(currentImage.path, {
-            ...currentImage.data,
-            versions: updatedVersions,
-          });
+          setActiveCrop(currentImage.path, { x: 0, y: 0, width: img.width, height: img.height });
         }
       };
     }
-  }, [currentImage, updateImageCropData]);
+  }, [currentImage, setActiveCrop]);
 
 
   return (

@@ -3,11 +3,11 @@ import React, { useRef, useEffect, useState } from 'react';
 import { Stage, Layer, Image, Rect, Transformer } from 'react-konva';
 import Konva from 'konva';
 import useImage from 'use-image';
-import { useImageStore } from '../stores/imageStore';
+import { useImageStore, getActiveVersion } from '../stores/imageStore';
 import { Crop, ImageFile } from '../types';
 
 const ImageCanvas: React.FC = () => {
-  const { images, currentImageIndex, updateImageCropData } = useImageStore();
+  const { images, currentImageIndex, setActiveCrop } = useImageStore();
   const imageFile: ImageFile | undefined =
     currentImageIndex !== null ? images[currentImageIndex] : undefined;
 
@@ -18,9 +18,7 @@ const ImageCanvas: React.FC = () => {
 
   useEffect(() => {
     if (imageFile && image) {
-      const activeVersion = imageFile.data.versions.find(
-        (v) => v.id === imageFile.data.activeVersionId
-      );
+      const activeVersion = getActiveVersion(imageFile.data);
       if (activeVersion) {
         setCropRect(activeVersion.crop);
       } else {
@@ -59,15 +57,7 @@ const ImageCanvas: React.FC = () => {
       setCropRect(newCrop);
 
       // Update the store
-      const updatedVersions = imageFile.data.versions.map((v) =>
-        v.id === imageFile.data.activeVersionId
-          ? { ...v, crop: newCrop }
-          : v
-      );
-      updateImageCropData(imageFile.path, {
-        ...imageFile.data,
-        versions: updatedVersions,
-      });
+      setActiveCrop(imageFile.path, newCrop);
     }
   };
 

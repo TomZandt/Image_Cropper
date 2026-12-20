@@ -1,6 +1,7 @@
 // src-tauri/src/image_processing.rs
 use image::{io::Reader as ImageReader, DynamicImage, GenericImageView, ImageFormat};
-use std::path::PathBuf;
+use std::path::Path;
+use crate::sidecar::{Crop, ExportSettings};
 use anyhow::{Result, anyhow};
 use std::fs::File;
 use image::codecs::jpeg::JpegEncoder;
@@ -20,21 +21,17 @@ pub fn resize_to_long_edge(img: DynamicImage, long_edge: u32) -> DynamicImage {
     img.resize(new_width, new_height, image::imageops::FilterType::Lanczos3)
 }
 
-#[allow(clippy::too_many_arguments)] // TODO: take &Crop and &ExportSettings instead
 pub fn process_and_save_image(
-    source_path: &PathBuf,
-    output_path: &PathBuf,
-    x: u32,
-    y: u32,
-    width: u32,
-    height: u32,
-    long_edge: u32,
-    jpeg_quality: u8,
+    source_path: &Path,
+    output_path: &Path,
+    crop: &Crop,
+    export: &ExportSettings,
 ) -> Result<()> {
+    let ExportSettings { long_edge, jpeg_quality } = *export;
     let img = ImageReader::open(source_path)?
         .decode()?;
 
-    let cropped_img = img.crop_imm(x, y, width, height);
+    let cropped_img = img.crop_imm(crop.x, crop.y, crop.width, crop.height);
 
     let resized_img = resize_to_long_edge(cropped_img, long_edge);
 
