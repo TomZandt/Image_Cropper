@@ -118,8 +118,14 @@ const ImageCanvas: React.FC = () => {
             </div>
             <GridToggles />
             <div className="ml-auto flex items-center gap-3 text-xs text-smoke">
+              <span className="hidden min-[1100px]:inline">Scroll to zoom, drag to pan</span>
               <span aria-label="Zoom">{Math.round(t.zoom * 100)}%</span>
-              <Button variant="ghost" size="sm" onClick={resetView}>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={resetView}
+                title="Scroll to zoom, drag empty space to pan"
+              >
                 Reset view
               </Button>
             </div>
@@ -136,7 +142,7 @@ const ImageCanvas: React.FC = () => {
             </p>
             <p className="max-w-xs text-xs leading-relaxed text-smoke">
               {images.length === 0
-                ? 'Choose a folder of JPEG or PNG photos. Your crops are saved next to each image.'
+                ? 'Choose or drop a folder of JPEG or PNG photos. Your crops are saved next to each image.'
                 : 'Pick an image on the left to start cropping.'}
             </p>
             {images.length === 0 && (
