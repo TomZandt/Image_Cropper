@@ -2,7 +2,7 @@
   "_comment": "Single source of truth for file-name rules. Checked by Rust (sanitize_name, safe_unique_names in commands.rs) and TypeScript (validateName, uniquePresetName). Change a rule here and both sides' tests must agree.",
   "names": [
     { "name": "Hero", "tsValid": true, "folder": "Hero" },
-    { "name": "Instagram 1:1", "tsValid": true, "folder": "Instagram 1_1" },
+    { "name": "Instagram 1:1", "tsValid": true, "folder": "Instagram 1x1" },
     { "name": "  padded  ", "tsValid": true, "folder": "padded" },
     { "name": "a/b", "tsValid": false, "folder": "a_b" },
     { "name": "a\\b", "tsValid": false, "folder": "a_b" },

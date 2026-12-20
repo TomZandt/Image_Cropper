@@ -13,7 +13,7 @@ A cross-platform desktop app for cropping photos into several named versions (fo
 - Version presets: Instagram 1:1 and YouTube 16:9.
 - Thumbnails and exports respect EXIF orientation.
 - Auto-save to a `<image name>.crop.json` sidecar next to each image, restored when the folder is reopened. Writes are atomic; an unreadable sidecar is kept as `.bak` before being replaced.
-- Export opens a panel that shows exactly which files will be written, where, and which would replace existing ones. Choose a folder for each version (`Square/IMG_0001.jpg`) or one folder with the version in the file name (`IMG_0001 - Square.jpg`); the choice is remembered. Names are made safe and unique on every OS. Export all covers every image and version.
+- Export opens a panel that shows exactly which files will be written, where, and which would replace existing ones. Choose a folder for each version (`Square 1x1/IMG_0001.jpg`) or one folder with the version in the file name (`IMG_0001 - Square 1x1.jpg`); the choice is remembered. Names are made safe and unique on every OS. Export all covers every image and version.
 - Previous and Next buttons, or the left and right arrow keys.
 - Decoding, scanning and exporting run off the main thread, so the window stays responsive.
 

@@ -44,10 +44,19 @@ const RESERVED: [&str; 22] = [
 /// Turn a user-typed version name into a folder name that is safe on
 /// Linux, macOS and Windows.
 fn sanitize_name(name: &str) -> String {
-    let replaced: String = name
-        .chars()
-        .map(|c| {
-            if c.is_control() || "<>:\"/\\|?*".contains(c) {
+    // A ratio such as "16:9" reads best as "16x9" in a file name; other colons become "_".
+    let chars: Vec<char> = name.chars().collect();
+    let replaced: String = chars
+        .iter()
+        .enumerate()
+        .map(|(i, &c)| {
+            let ratio_colon = c == ':'
+                && i > 0
+                && chars[i - 1].is_ascii_digit()
+                && chars.get(i + 1).is_some_and(|n| n.is_ascii_digit());
+            if ratio_colon {
+                'x'
+            } else if c.is_control() || "<>:\"/\\|?*".contains(c) {
                 '_'
             } else {
                 c
@@ -790,5 +799,12 @@ mod export_tests {
         for f in &after {
             assert!(out.join(&f.relative_path).is_file());
         }
+    }
+
+    #[test]
+    fn a_ratio_in_a_name_becomes_x_and_other_colons_become_underscores() {
+        assert_eq!(sanitize_name("Square 1:1"), "Square 1x1");
+        assert_eq!(sanitize_name("Story 9:16"), "Story 9x16");
+        assert_eq!(sanitize_name("Note: final"), "Note_ final");
     }
 }
