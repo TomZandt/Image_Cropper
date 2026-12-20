@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { stepIndex, keyToStep } from '../lib/navigation';
+import { stepIndex, keyToStep, keyToCommand } from '../lib/navigation';
 import { invoke } from '@tauri-apps/api/core';
 import { downloadDir } from '@tauri-apps/api/path';
 import { useImageStore } from '../stores/imageStore';
@@ -11,9 +11,24 @@ const Toolbar: React.FC = () => {
   const { images, currentImageIndex, setCurrentImageIndex, skippedEntries, notices, folderMessage } = useImageStore();
   const [exportResults, setExportResults] = useState<VersionResult[]>([]);
 
-  const handleOpenFolder = useOpenFolder();
+  const openFolder = useOpenFolder();
+  // One long job at a time: the buttons say what is running and stay off until it finishes.
+  const [busy, setBusy] = useState<'open' | 'export' | null>(null);
+  const run = async (kind: 'open' | 'export', job: () => Promise<void>) => {
+    if (busy) return;
+    setBusy(kind);
+    try {
+      await job();
+    } finally {
+      setBusy(null);
+    }
+  };
+  const handleOpenFolder = () => run('open', openFolder);
+  const current = currentImageIndex !== null ? images[currentImageIndex] : undefined;
+  // Exporting needs at least one version to write.
+  const canExport = !!current && current.data.versions.length > 0;
 
-  const handleExport = async () => {
+  const exportCurrent = async () => {
     const currentImage = currentImageIndex !== null ? images[currentImageIndex] : undefined;
     if (!currentImage) return;
     try {
@@ -34,7 +49,7 @@ const Toolbar: React.FC = () => {
   };
 
   // Export All: every image, every version, into a folder the user picks (Downloads by default).
-  const handleExportAll = async () => {
+  const exportEverything = async () => {
     if (images.length === 0) return;
     try {
       const outputDir: string | null = await invoke('select_folder', { defaultPath: await downloadDir() });
@@ -57,6 +72,9 @@ const Toolbar: React.FC = () => {
     }
   };
 
+  const handleExport = () => run('export', exportCurrent);
+  const handleExportAll = () => run('export', exportEverything);
+
   const step = useCallback(
     (delta: 1 | -1) => {
       const next = stepIndex(currentImageIndex, images.length, delta);
@@ -70,6 +88,14 @@ const Toolbar: React.FC = () => {
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      const command = keyToCommand(e as unknown as Parameters<typeof keyToCommand>[0]);
+      if (command) {
+        e.preventDefault();
+        if (command === 'open') void handleOpenFolder();
+        else if (command === 'export' && canExport) void handleExport();
+        else if (command === 'exportAll' && images.length > 0) void handleExportAll();
+        return;
+      }
       const delta = keyToStep(e as unknown as Parameters<typeof keyToStep>[0]);
       if (delta !== null) {
         e.preventDefault();
@@ -78,16 +104,18 @@ const Toolbar: React.FC = () => {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [step]);
-
-  const current = currentImageIndex !== null ? images[currentImageIndex] : undefined;
+  });
 
   return (
     <>
       <header className="flex h-12 shrink-0 items-center gap-4 border-b border-line px-4">
         <h1 className="font-display text-xl uppercase leading-none tracking-wide">Image Cropper</h1>
         <div className="min-w-0 flex-1 truncate text-center text-xs text-smoke" aria-live="polite">
-          {current ? (
+          {busy === 'open' ? (
+            'Opening folder...'
+          ) : busy === 'export' ? (
+            'Exporting...'
+          ) : current ? (
             <>
               <span className="text-paper">{current.name}</span>
               <span className="ml-3">
@@ -99,19 +127,29 @@ const Toolbar: React.FC = () => {
           )}
         </div>
         <div className="flex items-center gap-1.5">
-          <Button onClick={handleOpenFolder}>Open folder</Button>
+          <Button onClick={handleOpenFolder} disabled={busy !== null} title="Open a folder of images (Ctrl+O)">
+            Open folder
+          </Button>
           <span className="mx-1 h-5 w-px bg-line" aria-hidden="true" />
-          <Button onClick={handlePreviousImage} disabled={images.length === 0} aria-label="Previous image">
+          <Button onClick={handlePreviousImage} disabled={images.length === 0} aria-label="Previous image" title="Previous image (Left arrow)">
             Previous
           </Button>
-          <Button onClick={handleNextImage} disabled={images.length === 0} aria-label="Next image">
+          <Button onClick={handleNextImage} disabled={images.length === 0} aria-label="Next image" title="Next image (Right arrow)">
             Next
           </Button>
           <span className="mx-1 h-5 w-px bg-line" aria-hidden="true" />
-          <Button onClick={handleExport} disabled={currentImageIndex === null}>
+          <Button
+            onClick={handleExport}
+            disabled={!canExport || busy !== null}
+            title="Export every version of this image into a folder you choose (Ctrl+E)"
+          >
             Export
           </Button>
-          <Button onClick={handleExportAll} disabled={images.length === 0}>
+          <Button
+            onClick={handleExportAll}
+            disabled={images.length === 0 || busy !== null}
+            title="Export every version of every image into a folder you choose (Ctrl+Shift+E)"
+          >
             Export all
           </Button>
         </div>
