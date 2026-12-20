@@ -7,6 +7,7 @@ import { useImageStore } from '../stores/imageStore';
 import { VersionResult, ImageResult } from '../types';
 import { Button } from '../components/ui/button';
 import { useOpenFolder } from '../lib/useOpenFolder';
+import { loadLastExportFolder, saveLastExportFolder } from '../lib/recent';
 
 const Toolbar: React.FC = () => {
   const { images, currentImageIndex, skippedEntries, notices, folderMessage, undo, redo, saveState } = useImageStore();
@@ -29,11 +30,19 @@ const Toolbar: React.FC = () => {
   // Exporting needs at least one version to write.
   const canExport = !!current && current.data.versions.length > 0;
 
+  // Start where the last export went, or in Downloads the first time, and remember the choice.
+  const pickExportFolder = async (): Promise<string | null> => {
+    const defaultPath = loadLastExportFolder() ?? (await downloadDir());
+    const chosen: string | null = await invoke('select_folder', { defaultPath });
+    if (chosen) saveLastExportFolder(chosen);
+    return chosen;
+  };
+
   const exportCurrent = async () => {
     const currentImage = currentImageIndex !== null ? images[currentImageIndex] : undefined;
     if (!currentImage) return;
     try {
-      const outputDir: string | null = await invoke('select_folder');
+      const outputDir = await pickExportFolder();
       if (!outputDir) return;
       const results: VersionResult[] = await invoke('export_versions', {
         imagePath: currentImage.path,
@@ -53,7 +62,7 @@ const Toolbar: React.FC = () => {
   const exportEverything = async () => {
     if (images.length === 0) return;
     try {
-      const outputDir: string | null = await invoke('select_folder', { defaultPath: await downloadDir() });
+      const outputDir = await pickExportFolder();
       if (!outputDir) return;
       const perImage: ImageResult[] = await invoke('export_all', {
         images: images.map((i) => ({ path: i.path, versions: i.data.versions })),

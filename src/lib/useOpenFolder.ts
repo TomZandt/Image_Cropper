@@ -4,11 +4,14 @@ import { invoke } from '@tauri-apps/api/core';
 import { v4 as uuidv4 } from 'uuid';
 import { useImageStore } from '../stores/imageStore';
 import { withDefaultVersion } from './autosave';
+import { useRecentStore } from '../stores/recentStore';
+import { parentDir } from './recent';
 import type { ImageFile, ScanResult } from '../types';
 
 // Scan a folder by path and load it. Shared by the picker and drag and drop.
 export function useLoadFolder() {
   const { setImages, setSkippedEntries, addNotice, clearNotices, setFolderMessage } = useImageStore();
+  const { remember, forget } = useRecentStore();
 
   return useCallback(async (folderPath: string) => {
     try {
@@ -26,17 +29,25 @@ export function useLoadFolder() {
         if (img.warning) addNotice(img.warning);
       }
       setImages(loadedImages);
+      remember(folderPath);
     } catch (error) {
       console.error('Error opening folder or reading images:', error);
+      // A folder that moved or was deleted should not stay in the list.
+      forget(folderPath);
+      addNotice(`Could not open ${folderPath}: ${String(error)}`);
     }
-  }, [setImages, setSkippedEntries, addNotice, clearNotices, setFolderMessage]);
+  }, [setImages, setSkippedEntries, addNotice, clearNotices, setFolderMessage, remember, forget]);
 }
 
 export function useOpenFolder() {
   const loadFolder = useLoadFolder();
 
+  const lastFolder = useRecentStore((s) => s.folders[0]);
+
   return useCallback(async () => {
-    const selectedPath: string | null = await invoke('select_folder');
+    // Start beside the last folder, so the next shoot (usually a sibling) is one click away.
+    const start = lastFolder ? parentDir(lastFolder) : null;
+    const selectedPath: string | null = await invoke('select_folder', { defaultPath: start });
     if (selectedPath) await loadFolder(selectedPath);
-  }, [loadFolder]);
+  }, [loadFolder, lastFolder]);
 }

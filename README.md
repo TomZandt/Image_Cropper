@@ -6,6 +6,7 @@ A cross-platform desktop app for cropping photos into several named versions (fo
 
 - Open a folder of JPEG and PNG images. The list is in natural order (`img2` before `img10`), skips hidden and `._` files, and reports any file it could not use. Non-UTF-8 file names work.
 - Several crop versions per image. Each stores its crop rectangle in source pixels, so it is exact whatever the zoom.
+- Remembers recent folders and where you last exported: the folder picker opens beside the last folder, and the start screen lists the last five.
 - Zoom and pan; one composition guide at a time (thirds, centre cross, fine grid, diagonals, golden spiral, safe margin), G to cycle; undo and redo.
 - Aspect presets (Freeform, 1:1, 4:3, 16:9, 9:16) with a lock.
 - Per version: editable name, JPEG quality, long edge and output format.

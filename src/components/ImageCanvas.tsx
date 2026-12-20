@@ -14,7 +14,9 @@ import GuidePicker from './GuidePicker';
 import CropShade from './CropShade';
 import { Chip } from './ui/chip';
 import { fitCrop } from '../lib/presets';
-import { useOpenFolder } from '../lib/useOpenFolder';
+import { useOpenFolder, useLoadFolder } from '../lib/useOpenFolder';
+import { useRecentStore } from '../stores/recentStore';
+import { folderLabel } from '../lib/recent';
 
 const MIN_SIZE = 5; // view pixels
 const zoomButton = 'h-7 w-7 text-paper/80 transition-colors hover:bg-[#2c2c2c] hover:text-white disabled:pointer-events-none disabled:opacity-30';
@@ -22,6 +24,8 @@ const zoomButton = 'h-7 w-7 text-paper/80 transition-colors hover:bg-[#2c2c2c] h
 const ImageCanvas: React.FC = () => {
   const { images, currentImageIndex, setActiveCrop, history, undo, redo } = useImageStore();
   const openFolder = useOpenFolder();
+  const loadFolder = useLoadFolder();
+  const recentFolders = useRecentStore((s) => s.folders);
   const imageFile: ImageFile | undefined =
     currentImageIndex !== null ? images[currentImageIndex] : undefined;
 
@@ -144,6 +148,25 @@ const ImageCanvas: React.FC = () => {
                     Open folder
                   </Button>
                   <p className="text-xs text-smoke/70">or press Ctrl+O</p>
+                  {recentFolders.length > 0 && (
+                    <div className="mt-3 w-full border-t border-line pt-3 text-left">
+                      <p className="mb-1 text-xs text-smoke">Recent folders</p>
+                      <ul>
+                        {recentFolders.map((folder) => (
+                          <li key={folder}>
+                            <button
+                              type="button"
+                              className="block w-full truncate py-1 text-left text-xs text-paper/80 transition-colors hover:text-white"
+                              title={folder}
+                              onClick={() => void loadFolder(folder)}
+                            >
+                              {folderLabel(folder)}
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
                 </>
               )}
             </div>
