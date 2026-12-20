@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "image-cropper-app",
+  "productName": "Image Cropper",
   "version": "0.1.0",
-  "identifier": "com.tzand.image-cropper-app",
+  "identifier": "com.tomzandt.image-cropper",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:1422",
@@ -12,9 +12,11 @@
   "app": {
     "windows": [
       {
-        "title": "image-cropper-app",
-        "width": 800,
-        "height": 600
+        "title": "Image Cropper",
+        "width": 1280,
+        "height": 800,
+        "minWidth": 900,
+        "minHeight": 600
       }
     ],
     "security": {

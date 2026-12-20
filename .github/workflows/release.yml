@@ -35,10 +35,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { label: linux, os: ubuntu-latest, args: "" }
-          - { label: macos-arm64, os: macos-latest, args: "--target aarch64-apple-darwin" }
-          - { label: macos-x64, os: macos-latest, args: "--target x86_64-apple-darwin" }
-          - { label: windows, os: windows-latest, args: "" }
+          - { label: linux, os: ubuntu-latest, args: "--bundles deb,appimage" }
+          - { label: macos-arm64, os: macos-latest, args: "--target aarch64-apple-darwin --bundles app,dmg" }
+          - { label: macos-x64, os: macos-latest, args: "--target x86_64-apple-darwin --bundles app,dmg" }
+          - { label: windows, os: windows-latest, args: "--bundles nsis" }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -52,7 +52,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: lts/*
+          node-version: 24
           cache: npm
 
       - uses: dtolnay/rust-toolchain@stable
