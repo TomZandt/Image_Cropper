@@ -50,3 +50,11 @@ export interface ScanResult {
   images: { path: string; name: string }[];
   skipped: SkippedEntry[];
 }
+
+export interface VersionResult {
+  versionId: string;
+  versionName: string;
+  folder: string;
+  ok: boolean;
+  error: string | null;
+}
