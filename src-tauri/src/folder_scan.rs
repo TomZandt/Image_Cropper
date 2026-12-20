@@ -1,13 +1,19 @@
 //! Folder scan: a stable, filtered, sorted image listing that is identical on
 //! Linux, macOS and Windows. Per-entry problems are reported, never fatal.
 
+use crate::sidecar::{self, ImageCropData};
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 
-#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
 pub struct ScannedImage {
     pub path: PathBuf,
     pub name: String,
+    /// Crop data from the sidecar; empty `versions` means nothing was saved (or it was unusable).
+    pub data: ImageCropData,
+    /// Set when a sidecar existed but was ignored (damaged or unknown version).
+    pub warning: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
@@ -17,7 +23,7 @@ pub struct SkippedEntry {
     pub reason: String,
 }
 
-#[derive(Debug, Clone, Serialize, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, Default, PartialEq)]
 pub struct ScanResult {
     pub images: Vec<ScannedImage>,
     pub skipped: Vec<SkippedEntry>,
@@ -68,7 +74,13 @@ pub fn scan_folder(folder: &Path) -> Result<ScanResult, String> {
                 reason: "file name is not valid UTF-8".into(),
             });
         } else {
-            result.images.push(ScannedImage { path, name: lossy });
+            let loaded = sidecar::load(&path);
+            result.images.push(ScannedImage {
+                path,
+                name: lossy,
+                data: loaded.data,
+                warning: loaded.warning,
+            });
         }
     }
 
@@ -209,6 +221,32 @@ mod tests {
         assert_eq!(names(&r), ["good.jpg"]);
         assert_eq!(r.skipped.len(), 1);
         assert!(r.skipped[0].reason.contains("UTF-8"));
+    }
+
+    #[test]
+    fn scan_returns_each_images_saved_crop_data() {
+        let d = tempfile::tempdir().unwrap();
+        touch(d.path(), "a.jpg");
+        touch(d.path(), "b.jpg");
+        let data = ImageCropData {
+            versions: vec![sidecar::CropVersion {
+                id: "v1".into(),
+                name: "Hero".into(),
+                aspect: "16:9".into(),
+                crop: sidecar::Crop { x: 1, y: 2, width: 3, height: 4 },
+                export: sidecar::ExportSettings { long_edge: 800, jpeg_quality: 80, format: None },
+            }],
+            active_version_id: "v1".into(),
+        };
+        sidecar::save(&d.path().join("a.jpg"), &data).unwrap();
+        fs::write(d.path().join("b.jpg.crop.json"), "not json").unwrap();
+        let r = scan_folder(d.path()).unwrap();
+        assert_eq!(r.images[0].data, data);
+        assert!(r.images[0].warning.is_none());
+        assert!(r.images[1].data.versions.is_empty());
+        assert!(r.images[1].warning.is_some());
+        // sidecars are not listed as images
+        assert_eq!(r.images.len(), 2);
     }
 
     #[test]

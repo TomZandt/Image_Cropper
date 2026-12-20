@@ -8,10 +8,33 @@ import VersionPanel from "./components/VersionPanel";
 import { useImageStore } from "./stores/imageStore";
 import { invoke } from "@tauri-apps/api/core";
 import type { ThumbnailResult } from "./types";
+import { createAutosaver } from "./lib/autosave";
+
+const autosaver = createAutosaver({
+  delayMs: 500,
+  save: (path, data) => invoke<void>("save_crop_data", { path, data }),
+  onError: (path, error) =>
+    useImageStore.getState().addNotice(`Could not save crop data for ${path.split(/[\\/]/).pop()}: ${String(error)}`),
+});
 
 function App() {
   const { images, currentImageIndex, updateImageCropData, setImageThumbnail } = useImageStore();
   const currentImage = currentImageIndex !== null ? images[currentImageIndex] : undefined;
+
+  // Auto-save: when an image's crop data changes (not when a folder is loaded), save it next to the image
+  useEffect(() => {
+    const unsubscribe = useImageStore.subscribe((state, prev) => {
+      if (state.images === prev.images || state.folderGeneration !== prev.folderGeneration) return;
+      const before = new Map(prev.images.map((img) => [img.path, img.data]));
+      for (const img of state.images) {
+        if (before.has(img.path) && before.get(img.path) !== img.data) autosaver.schedule(img.path, img.data);
+      }
+    });
+    return () => {
+      unsubscribe();
+      void autosaver.flush();
+    };
+  }, []);
 
   // Effect to load thumbnail for the current image
   useEffect(() => {
