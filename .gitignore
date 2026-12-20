@@ -37,3 +37,8 @@ lerna-debug.log*
 *.njsproj
 *.sln
 *.sw?
+
+# Local agent and tooling scratch: worktrees, screenshots, logs. Kept inside the repo, never committed.
+.claude/
+.playwright-mcp/
+.scratch/
