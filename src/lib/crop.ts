@@ -78,3 +78,14 @@ export function fitToContainer(source: Size, container: Size): Size {
 export function fullCrop(source: Size): Crop {
   return { x: 0, y: 0, width: source.width, height: source.height };
 }
+
+/** The aspect presets a Crop version can be locked to, in display order. */
+export const ASPECT_PRESETS = ["Freeform", "1:1", "4:3", "16:9", "9:16"] as const;
+
+/** Width / height for a preset, or null for Freeform (no lock) or an unknown name. */
+export function aspectRatio(aspect: string): number | null {
+  const m = /^(\d+):(\d+)$/.exec(aspect);
+  if (!m) return null;
+  const [w, h] = [Number(m[1]), Number(m[2])];
+  return w > 0 && h > 0 ? w / h : null;
+}
