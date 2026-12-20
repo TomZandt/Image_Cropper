@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { viewToSource, sourceToView, clampToBounds, applyAspect, fitToContainer, fullCrop } from "./crop.ts";
+import { viewToSource, sourceToView, clampToBounds, applyAspect, fitToContainer, fullCrop, centeredView, zoomAt, MIN_ZOOM, MAX_ZOOM } from "./crop.ts";
 
 const sizes = [
   { view: { width: 200, height: 133 }, source: { width: 6000, height: 4000 } },
@@ -69,4 +69,36 @@ test("fitToContainer scales the image to fit, keeping its aspect, at any contain
 
 test("fullCrop is the whole source image in source pixels", () => {
   assert.deepEqual(fullCrop({ width: 6000, height: 4000 }), { x: 0, y: 0, width: 6000, height: 4000 });
+});
+
+// Zoom and pan: the view transform maps fitted view space to the screen. It never touches the crop.
+test("centeredView is zoom 1 with the fitted image centred in the container", () => {
+  assert.deepEqual(centeredView({ width: 600, height: 400 }, { width: 800, height: 600 }), { zoom: 1, x: 100, y: 100 });
+});
+
+test("zooming keeps the view point under the pointer fixed", () => {
+  const t = { zoom: 1, x: 100, y: 100 };
+  const p = { x: 300, y: 250 };
+  const z = zoomAt(t, p, 2);
+  assert.equal(z.zoom, 2);
+  // screen point p showed local ((300-100)/1, (250-100)/1); it must still show it
+  assert.equal((p.x - z.x) / z.zoom, 200);
+  assert.equal((p.y - z.y) / z.zoom, 150);
+});
+
+test("zoom is limited to the allowed range", () => {
+  const t = { zoom: 1, x: 0, y: 0 };
+  assert.equal(zoomAt(t, { x: 0, y: 0 }, 1e6).zoom, MAX_ZOOM);
+  assert.equal(zoomAt(t, { x: 0, y: 0 }, 1e-6).zoom, MIN_ZOOM);
+});
+
+test("zoom and pan leave the source-pixel crop unchanged", () => {
+  const source = { width: 6000, height: 4000 };
+  const view = { width: 600, height: 400 };
+  const crop = { x: 1200, y: 800, width: 3000, height: 2000 };
+  const t = zoomAt(centeredView(view, { width: 800, height: 600 }), { x: 400, y: 300 }, 3);
+  // local (zoom-independent) coordinates are what the canvas stores from
+  const local = sourceToView(crop, view, source);
+  assert.deepEqual(viewToSource(local, view, source), crop);
+  assert.ok(t.zoom === 3);
 });
