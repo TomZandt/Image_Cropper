@@ -16,6 +16,16 @@ Built with **React (frontend)** for speed of development and **Rust (backend)** 
 
 ---
 
+## 📥 Download and install
+
+Get the installer for your system from the [Releases page](https://github.com/TomZandt/Image_Cropper/releases):
+`.exe`/`.msi` for Windows, `.dmg` for macOS, and `.deb`, `.rpm` or `.AppImage` for Linux. Arch,
+CachyOS and EndeavourOS users can build a native package with `makepkg -si` from
+`packaging/arch/`. The installers are not signed yet, so Windows and macOS warn first:
+[docs/INSTALL.md](docs/INSTALL.md) has the steps for every system.
+
+---
+
 ## 🧱 Tech Stack
 
 | Layer | Technology |
