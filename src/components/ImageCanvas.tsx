@@ -8,7 +8,7 @@ import Konva from 'konva';
 import useImage from 'use-image';
 import { useImageStore } from '../stores/imageStore';
 import { ImageFile } from '../types';
-import { centeredView, clampToBounds, fitToContainer, sourceToView, viewToSource, zoomAt, ViewTransform } from '../lib/crop';
+import { applyAspect, ASPECT_PRESETS, aspectRatio, centeredView, clampToBounds, fitToContainer, sourceToView, viewToSource, zoomAt, ViewTransform } from '../lib/crop';
 import { Button } from './ui/button';
 import GridOverlay from './GridOverlay';
 import GridToggles from './GridToggles';
@@ -75,11 +75,15 @@ const ImageCanvas: React.FC = () => {
     }
   }, [cropRect !== null, imageFile?.path, activeVersion?.id]);
 
-  // Commit the rectangle as it now sits on screen, as a source-pixel crop.
-  const commit = () => {
+  const aspect = activeVersion?.aspect ?? 'Freeform';
+  const ratio = aspectRatio(aspect);
+
+  // Commit the rectangle as it now sits on screen, as a source-pixel crop,
+  // locked to the aspect ratio when one is chosen.
+  const commit = (nextAspect: string = aspect) => {
     const node = rectRef.current;
     if (!node || !imageFile || !source || !activeVersion) return;
-    const box = clampToBounds(
+    let box = clampToBounds(
       {
         x: node.x(),
         y: node.y(),
@@ -88,17 +92,37 @@ const ImageCanvas: React.FC = () => {
       },
       view,
     );
+    const nextRatio = aspectRatio(nextAspect);
+    if (nextRatio) box = applyAspect(box, nextRatio, view);
     // Bake the scale back into width/height so the node matches the store.
     node.setAttrs({ ...box, scaleX: 1, scaleY: 1 });
     const crop = viewToSource(box, view, source);
     updateImageCropData(imageFile.path, {
       ...imageFile.data,
-      versions: imageFile.data.versions.map((v) => (v.id === activeVersion.id ? { ...v, crop } : v)),
+      versions: imageFile.data.versions.map((v) =>
+        v.id === activeVersion.id ? { ...v, crop, aspect: nextAspect } : v,
+      ),
     });
   };
 
   return (
-    <div ref={containerRef} className="relative flex-1 min-w-0 bg-gray-900 overflow-hidden">
+    <div className="flex-1 min-w-0 bg-gray-900 flex flex-col overflow-hidden">
+    {imageFile && cropRect && (
+      <div className="flex gap-2 p-2" role="group" aria-label="Aspect ratio">
+        {ASPECT_PRESETS.map((a) => (
+          <button
+            key={a}
+            type="button"
+            aria-pressed={a === aspect}
+            onClick={() => commit(a)}
+            className={`px-2 py-1 text-sm rounded ${a === aspect ? 'bg-white text-black' : 'bg-gray-700 text-white'}`}
+          >
+            {a}
+          </button>
+        ))}
+      </div>
+    )}
+    <div ref={containerRef} className="relative flex-1 min-w-0 min-h-0 overflow-hidden">
       {!imageFile || !image || !cropRect ? (
         <div className="text-gray-400">Select an image to start cropping.</div>
       ) : (
@@ -150,13 +174,19 @@ const ImageCanvas: React.FC = () => {
                 e.cancelBubble = true; // do not pan the stage
                 commit();
               }}
-              onTransformEnd={commit}
+              onTransformEnd={() => commit()}
             />
             <GridOverlay rectRef={rectRef} cropRect={cropRect} />
             <Transformer
               ref={trRef}
               rotateEnabled={false}
               flipEnabled={false}
+              keepRatio={ratio !== null}
+              enabledAnchors={
+                ratio !== null
+                  ? ['top-left', 'top-right', 'bottom-left', 'bottom-right']
+                  : undefined
+              }
               boundBoxFunc={(oldBox, newBox) => {
                 // boxes are in screen space; convert to local to compare with the image
                 const lx = (newBox.x - t.x) / t.zoom;
@@ -172,6 +202,7 @@ const ImageCanvas: React.FC = () => {
         </Stage>
         </>
       )}
+    </div>
     </div>
   );
 };

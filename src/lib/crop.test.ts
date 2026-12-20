@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { viewToSource, sourceToView, clampToBounds, applyAspect, fitToContainer, fullCrop, centeredView, zoomAt, MIN_ZOOM, MAX_ZOOM } from "./crop.ts";
+import { viewToSource, sourceToView, clampToBounds, applyAspect, aspectRatio, ASPECT_PRESETS, fitToContainer, fullCrop, centeredView, zoomAt, MIN_ZOOM, MAX_ZOOM } from "./crop.ts";
 
 const sizes = [
   { view: { width: 200, height: 133 }, source: { width: 6000, height: 4000 } },
@@ -101,4 +101,14 @@ test("zoom and pan leave the source-pixel crop unchanged", () => {
   const local = sourceToView(crop, view, source);
   assert.deepEqual(viewToSource(local, view, source), crop);
   assert.ok(t.zoom === 3);
+});
+
+test("each aspect preset has its ratio and Freeform has none", () => {
+  assert.deepEqual(ASPECT_PRESETS, ["Freeform", "1:1", "4:3", "16:9", "9:16"]);
+  assert.equal(aspectRatio("1:1"), 1);
+  assert.equal(aspectRatio("4:3"), 4 / 3);
+  assert.equal(aspectRatio("16:9"), 16 / 9);
+  assert.equal(aspectRatio("9:16"), 9 / 16);
+  assert.equal(aspectRatio("Freeform"), null);
+  assert.equal(aspectRatio("nonsense"), null);
 });
