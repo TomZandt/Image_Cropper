@@ -1,0 +1,9 @@
+# One line ending in the repo on every OS, so Windows checkouts do not show CRLF diffs
+# or fail `cargo fmt --check`.
+* text=auto eol=lf
+*.png binary
+*.ico binary
+*.icns binary
+*.jpg binary
+*.jpeg binary
+*.woff2 binary
