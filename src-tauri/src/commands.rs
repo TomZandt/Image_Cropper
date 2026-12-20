@@ -450,4 +450,19 @@ mod export_tests {
             res.iter().flat_map(|i| i.results.iter().map(|r| r.path.to_lowercase())).collect();
         assert_eq!(written.len(), 3);
     }
+
+    #[test]
+    fn name_rules_match_the_shared_fixture() {
+        let fixture: serde_json::Value =
+            serde_json::from_str(include_str!("../../src/lib/file-name-rules-fixture.json")).unwrap();
+        for c in fixture["names"].as_array().unwrap() {
+            let name = c["name"].as_str().unwrap();
+            assert_eq!(sanitize_name(name), c["folder"].as_str().unwrap(), "{name:?}");
+        }
+        for c in fixture["unique"].as_array().unwrap() {
+            let names: Vec<&str> = c["names"].as_array().unwrap().iter().map(|n| n.as_str().unwrap()).collect();
+            let expected: Vec<&str> = c["result"].as_array().unwrap().iter().map(|n| n.as_str().unwrap()).collect();
+            assert_eq!(safe_unique_names(names.into_iter()), expected);
+        }
+    }
 }

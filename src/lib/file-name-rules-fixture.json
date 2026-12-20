@@ -1,0 +1,31 @@
+{
+  "_comment": "Single source of truth for file-name rules. Checked by Rust (sanitize_name, safe_unique_names in commands.rs) and TypeScript (validateName, uniquePresetName). Change a rule here and both sides' tests must agree.",
+  "names": [
+    { "name": "Hero", "tsValid": true, "folder": "Hero" },
+    { "name": "Instagram 1:1", "tsValid": true, "folder": "Instagram 1_1" },
+    { "name": "  padded  ", "tsValid": true, "folder": "padded" },
+    { "name": "a/b", "tsValid": false, "folder": "a_b" },
+    { "name": "a\\b", "tsValid": false, "folder": "a_b" },
+    { "name": "what?", "tsValid": false, "folder": "what_" },
+    { "name": "a*b", "tsValid": false, "folder": "a_b" },
+    { "name": "q\"uote", "tsValid": false, "folder": "q_uote" },
+    { "name": "<tag>", "tsValid": false, "folder": "_tag_" },
+    { "name": "a|b", "tsValid": false, "folder": "a_b" },
+    { "name": "tab\there", "tsValid": false, "folder": "tab_here" },
+    { "name": "con", "tsValid": false, "folder": "_con" },
+    { "name": "NUL", "tsValid": false, "folder": "_NUL" },
+    { "name": "com1", "tsValid": false, "folder": "_com1" },
+    { "name": "LPT9", "tsValid": false, "folder": "_LPT9" },
+    { "name": "aux.txt", "tsValid": false, "folder": "_aux.txt" },
+    { "name": "console", "tsValid": true, "folder": "console" },
+    { "name": "trailing.", "tsValid": false, "folder": "trailing" },
+    { "name": ".", "tsValid": false, "folder": "version" },
+    { "name": "..", "tsValid": false, "folder": "version" },
+    { "name": "", "tsValid": false, "folder": "version" }
+  ],
+  "unique": [
+    { "names": ["Hero", "Hero"], "result": ["Hero", "Hero (2)"] },
+    { "names": ["Hero", "hero", "HERO"], "result": ["Hero", "hero (2)", "HERO (3)"] },
+    { "names": ["Hero", "Hero (2)", "Hero"], "result": ["Hero", "Hero (2)", "Hero (3)"] }
+  ]
+}
