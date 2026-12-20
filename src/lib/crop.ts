@@ -78,3 +78,28 @@ export function fitToContainer(source: Size, container: Size): Size {
 export function fullCrop(source: Size): Crop {
   return { x: 0, y: 0, width: source.width, height: source.height };
 }
+
+/**
+ * Zoom/pan view transform: screen = local * zoom + (x, y), where local is the
+ * fitted view space used by viewToSource. It only changes how the image is
+ * shown; the stored crop (source pixels) is never affected.
+ */
+export interface ViewTransform {
+  zoom: number;
+  x: number;
+  y: number;
+}
+export const MIN_ZOOM = 1;
+export const MAX_ZOOM = 20;
+
+/** Zoom 1 with the fitted image centred in the container (also "reset view"). */
+export function centeredView(view: Size, container: Size): ViewTransform {
+  return { zoom: 1, x: (container.width - view.width) / 2, y: (container.height - view.height) / 2 };
+}
+
+/** Multiply the zoom by `factor`, keeping the screen point `pointer` over the same image point. */
+export function zoomAt(t: ViewTransform, pointer: { x: number; y: number }, factor: number): ViewTransform {
+  const zoom = clamp(t.zoom * factor, MIN_ZOOM, MAX_ZOOM);
+  const k = zoom / t.zoom;
+  return { zoom, x: pointer.x - (pointer.x - t.x) * k, y: pointer.y - (pointer.y - t.y) * k };
+}
