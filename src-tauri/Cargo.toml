@@ -30,3 +30,6 @@ base64 = "0.22" # For base64 encoding
 rayon = "1.10" # For parallel processing
 anyhow = "1.0" # For error handling
 thiserror = "1.0" # For error handling
+
+[dev-dependencies]
+tempfile = "3"

@@ -1,4 +1,5 @@
-use tauri::{command, AppHandle};
+use tauri::command;
+use crate::image_jobs::run_blocking;
 use std::path::PathBuf;
 use serde::{Serialize, Deserialize};
 use anyhow::Result;
@@ -38,27 +39,11 @@ use std::fs;
 use rayon::prelude::*; // Import for parallel iterators
 
 #[command]
-pub fn load_folder(_app_handle: AppHandle, path: PathBuf) -> Result<Vec<PathBuf>, String> {
-    let mut image_paths = Vec::new();
-    for entry in fs::read_dir(&path).map_err(|e| e.to_string())? {
-        let entry = entry.map_err(|e| e.to_string())?;
-        let entry_path = entry.path();
-
-        if entry_path.is_file() {
-            if let Some(extension) = entry_path.extension() {
-                if let Some(ext_str) = extension.to_str() {
-                    if ["jpg", "jpeg", "png"].contains(&ext_str.to_lowercase().as_str()) {
-                        image_paths.push(entry_path);
-                    }
-                }
-            }
-        }
-    }
-    Ok(image_paths)
+pub async fn save_crop_data(path: PathBuf, data: ImageCropData) -> Result<(), String> {
+    run_blocking(move || save_crop_data_sync(path, data)).await
 }
 
-#[command]
-pub fn save_crop_data(path: PathBuf, data: ImageCropData) -> Result<(), String> {
+fn save_crop_data_sync(path: PathBuf, data: ImageCropData) -> Result<(), String> {
     let json_path = path.with_extension("crop.json");
     let json_data = serde_json::to_string_pretty(&data)
         .map_err(|e| format!("Failed to serialize crop data: {}", e))?;
@@ -72,8 +57,15 @@ pub fn save_crop_data(path: PathBuf, data: ImageCropData) -> Result<(), String> 
 use super::image_processing; // Import the image_processing module
 
 #[command]
-pub fn export_versions(
-    _app_handle: AppHandle,
+pub async fn export_versions(
+    image_path: PathBuf,
+    versions: Vec<CropVersion>,
+    output_dir: PathBuf,
+) -> Result<(), String> {
+    run_blocking(move || export_versions_sync(image_path, versions, output_dir)).await
+}
+
+fn export_versions_sync(
     image_path: PathBuf,
     versions: Vec<CropVersion>,
     output_dir: PathBuf,

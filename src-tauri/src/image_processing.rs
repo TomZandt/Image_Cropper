@@ -1,11 +1,24 @@
 // src-tauri/src/image_processing.rs
-use image::{io::Reader as ImageReader, GenericImageView, ImageFormat};
+use image::{io::Reader as ImageReader, DynamicImage, GenericImageView, ImageFormat};
 use std::path::PathBuf;
 use anyhow::{Result, anyhow};
 use std::fs::File;
 use image::codecs::jpeg::JpegEncoder;
 use image::codecs::png::PngEncoder;
 use image::ImageEncoder; // For the trait
+
+/// The one resize path, shared by thumbnails and export: scale down so the
+/// long edge is at most `long_edge`; never upscale.
+pub fn resize_to_long_edge(img: DynamicImage, long_edge: u32) -> DynamicImage {
+    let (w, h) = img.dimensions();
+    if long_edge == 0 || (w <= long_edge && h <= long_edge) {
+        return img;
+    }
+    let ratio = (w as f32 / long_edge as f32).max(h as f32 / long_edge as f32);
+    let new_width = (w as f32 / ratio).round() as u32;
+    let new_height = (h as f32 / ratio).round() as u32;
+    img.resize(new_width, new_height, image::imageops::FilterType::Lanczos3)
+}
 
 #[allow(clippy::too_many_arguments)] // TODO: take &Crop and &ExportSettings instead
 pub fn process_and_save_image(
@@ -23,16 +36,7 @@ pub fn process_and_save_image(
 
     let cropped_img = img.crop_imm(x, y, width, height);
 
-    let (cropped_width, cropped_height) = cropped_img.dimensions();
-
-    let resized_img = if cropped_width > long_edge || cropped_height > long_edge {
-        let ratio = (cropped_width as f32 / long_edge as f32).max(cropped_height as f32 / long_edge as f32);
-        let new_width = (cropped_width as f32 / ratio).round() as u32;
-        let new_height = (cropped_height as f32 / ratio).round() as u32;
-        cropped_img.resize(new_width, new_height, image::imageops::FilterType::Lanczos3)
-    } else {
-        cropped_img.to_rgba8().into()
-    };
+    let resized_img = resize_to_long_edge(cropped_img, long_edge);
 
     let format = ImageFormat::from_path(output_path)
         .unwrap_or(ImageFormat::Jpeg); // Default to JPEG if format cannot be determined from output path
