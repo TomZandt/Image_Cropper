@@ -67,9 +67,10 @@ const Toolbar: React.FC = () => {
         images: images.map((i) => ({ path: i.path, versions: i.data.versions })),
         outputDir,
       });
+      const names = new Map(images.map((i) => [i.path, i.name]));
       setExportResults(
         perImage.flatMap((img) =>
-          img.results.map((r) => ({ ...r, versionName: `${img.path.split(/[\\/]/).pop()} / ${r.versionName}` })),
+          img.results.map((r) => ({ ...r, versionName: `${names.get(img.path) ?? img.path} / ${r.versionName}` })),
         ),
       );
     } catch (error) {
