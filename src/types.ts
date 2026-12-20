@@ -10,6 +10,8 @@ export interface Crop {
 export interface ExportSettings {
   longEdge: number;
   jpegQuality: number;
+  /** Output format; absent means the same as the source image. */
+  format?: 'jpeg' | 'png';
 }
 
 export interface CropVersion {
@@ -57,4 +59,9 @@ export interface VersionResult {
   folder: string;
   ok: boolean;
   error: string | null;
+}
+
+export interface ImageResult {
+  path: string;
+  results: VersionResult[];
 }

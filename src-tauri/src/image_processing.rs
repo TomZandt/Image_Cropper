@@ -30,6 +30,7 @@ pub fn process_and_save_image(
     height: u32,
     long_edge: u32,
     jpeg_quality: u8,
+    format: ImageFormat,
 ) -> Result<()> {
     let img = ImageReader::open(source_path)?
         .decode()?;
@@ -38,16 +39,14 @@ pub fn process_and_save_image(
 
     let resized_img = resize_to_long_edge(cropped_img, long_edge);
 
-    let format = ImageFormat::from_path(output_path)
-        .unwrap_or(ImageFormat::Jpeg); // Default to JPEG if format cannot be determined from output path
-
     let file = File::create(output_path)?;
 
     match format {
         ImageFormat::Jpeg => {
             let mut encoder = JpegEncoder::new_with_quality(file, jpeg_quality);
-            let rgba_img = resized_img.to_rgba8();
-            encoder.encode(rgba_img.as_raw(), rgba_img.width(), rgba_img.height(), image::ColorType::Rgba8)?;
+            // JPEG has no alpha channel: drop it before encoding.
+            let rgb_img = resized_img.to_rgb8();
+            encoder.encode(rgb_img.as_raw(), rgb_img.width(), rgb_img.height(), image::ColorType::Rgb8)?;
         },
         ImageFormat::Png => {
             let encoder = PngEncoder::new(file);
