@@ -25,3 +25,17 @@ export function keyToStep(e: KeyLike): 1 | -1 | null {
   if (e.key === "ArrowLeft") return -1;
   return null;
 }
+
+export type ShortcutCommand = "open" | "export" | "exportAll";
+
+/**
+ * Maps Ctrl (or Cmd on macOS) shortcuts to commands: O opens a folder, E exports the current image,
+ * Shift+E exports all. They work while typing in a field, since they need a modifier key.
+ */
+export function keyToCommand(e: KeyLike): ShortcutCommand | null {
+  if (!(e.ctrlKey || e.metaKey) || e.altKey) return null;
+  const key = e.key.toLowerCase();
+  if (key === "o" && !e.shiftKey) return "open";
+  if (key === "e") return e.shiftKey ? "exportAll" : "export";
+  return null;
+}

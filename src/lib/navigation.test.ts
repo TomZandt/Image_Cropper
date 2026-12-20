@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { stepIndex, keyToStep } from "./navigation.ts";
+import { stepIndex, keyToStep, keyToCommand } from "./navigation.ts";
 
 test("next wraps from the last image to the first", () => {
   assert.equal(stepIndex(2, 3, 1), 0);
@@ -34,4 +34,21 @@ test("arrow keys are ignored while typing in an input field", () => {
 
 test("arrow keys with a modifier are ignored", () => {
   assert.equal(keyToStep({ key: "ArrowRight", target: null, altKey: true }), null);
+});
+
+test("Ctrl or Cmd plus O, E and Shift+E map to open, export and export all", () => {
+  assert.equal(keyToCommand({ key: "o", ctrlKey: true, target: null }), "open");
+  assert.equal(keyToCommand({ key: "O", metaKey: true, target: null }), "open");
+  assert.equal(keyToCommand({ key: "e", ctrlKey: true, target: null }), "export");
+  assert.equal(keyToCommand({ key: "E", ctrlKey: true, shiftKey: true, target: null }), "exportAll");
+});
+
+test("shortcut keys without Ctrl or Cmd, or with Alt, do nothing", () => {
+  assert.equal(keyToCommand({ key: "o", target: null }), null);
+  assert.equal(keyToCommand({ key: "e", shiftKey: true, target: null }), null);
+  assert.equal(keyToCommand({ key: "o", ctrlKey: true, altKey: true, target: null }), null);
+});
+
+test("shortcuts still work while typing in a field", () => {
+  assert.equal(keyToCommand({ key: "o", ctrlKey: true, target: { tagName: "INPUT" } }), "open");
 });
