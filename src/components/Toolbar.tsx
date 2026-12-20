@@ -2,12 +2,13 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { stepIndex, keyToStep } from '../lib/navigation';
 import { invoke } from '@tauri-apps/api/core';
 import { useImageStore } from '../stores/imageStore';
-import { ImageFile, ImageCropData, ScanResult, VersionResult } from '../types';
+import { withDefaultVersion } from '../lib/autosave';
+import { ImageFile, ScanResult, VersionResult } from '../types';
 import { v4 as uuidv4 } from 'uuid';
 import { Button } from '../components/ui/button';
 
 const Toolbar: React.FC = () => {
-  const { images, currentImageIndex, setImages, setCurrentImageIndex, skippedEntries, setSkippedEntries } = useImageStore();
+  const { images, currentImageIndex, setImages, setCurrentImageIndex, skippedEntries, setSkippedEntries, addNotice, clearNotices, notices } = useImageStore();
   const [exportResults, setExportResults] = useState<VersionResult[]>([]);
 
   const handleOpenFolder = async () => {
@@ -17,32 +18,17 @@ const Toolbar: React.FC = () => {
         // Use the new load_folder command
         const scan: ScanResult = await invoke('load_folder', { path: selectedPath });
         setSkippedEntries(scan.skipped);
-        const imagePaths = scan.images.map((i) => i.path);
-        
-        const loadedImages: ImageFile[] = imagePaths.map((path) => {
-          const name = path.split(/[\\/]/).pop() || '';
-          // Initialize with default crop data
-          const defaultCropData: ImageCropData = {
-            versions: [
-              {
-                id: uuidv4(),
-                name: 'Original',
-                aspect: 'Freeform',
-                crop: { x: 0, y: 0, width: 0, height: 0 }, // Will be updated after image loads
-                export: { longEdge: 1080, jpegQuality: 90 },
-              },
-            ],
-            activeVersionId: '', // Will be set to the first version's ID
-          };
-          defaultCropData.activeVersionId = defaultCropData.versions[0].id;
-
-          return {
-            path,
-            name,
-            data: defaultCropData,
-            thumbnail: '', // Thumbnail will be loaded separately
-          };
-        });
+        const loadedImages: ImageFile[] = scan.images.map((img) => ({
+          path: img.path,
+          name: img.name,
+          data: withDefaultVersion(img.data, uuidv4),
+          thumbnail: '', // Thumbnail will be loaded separately
+        }));
+        clearNotices();
+        if (scan.images.length === 0) addNotice('No supported images (JPEG or PNG) in this folder.');
+        for (const img of scan.images) {
+          if (img.warning) addNotice(img.warning);
+        }
         setImages(loadedImages);
       }
     } catch (error) {
@@ -121,6 +107,13 @@ const Toolbar: React.FC = () => {
         </ul>
       )}
     </div>
+    {notices.length > 0 && (
+      <ul role="alert" className="px-4 py-2 text-sm bg-red-100 text-red-900 list-disc pl-8">
+        {notices.map((n) => (
+          <li key={n}>{n}</li>
+        ))}
+      </ul>
+    )}
     {skippedEntries.length > 0 && (
       <details className="px-4 py-2 text-sm bg-amber-100 text-amber-900">
         <summary>

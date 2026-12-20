@@ -47,7 +47,7 @@ export interface SkippedEntry {
 }
 
 export interface ScanResult {
-  images: { path: string; name: string }[];
+  images: { path: string; name: string; data: ImageCropData; warning: string | null }[];
   skipped: SkippedEntry[];
 }
 

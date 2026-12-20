@@ -106,10 +106,23 @@ pub fn load(image: &Path) -> LoadedCropData {
     }
 }
 
+/// Before overwriting a sidecar this app cannot read (damaged, or written by a newer
+/// version), keep a copy at `<sidecar>.bak` so the user's data is never silently lost.
+fn preserve_unreadable(target: &Path) {
+    let Ok(text) = fs::read_to_string(target) else { return };
+    if serde_json::from_str::<SidecarFile>(&text).is_ok() {
+        return;
+    }
+    let mut name = target.file_name().unwrap_or_default().to_os_string();
+    name.push(".bak");
+    let _ = fs::copy(target, target.with_file_name(name));
+}
+
 /// Atomically write the sidecar: temp file in the same folder, then rename over the target.
 pub fn save(image: &Path, data: &ImageCropData) -> Result<(), String> {
     let target = sidecar_path(image);
     let tmp = temp_path(image);
+    preserve_unreadable(&target);
     let json = serde_json::to_string_pretty(&SidecarFile::new(data.clone()))
         .map_err(|e| format!("Failed to serialize crop data: {e}"))?;
     let result = fs::write(&tmp, json).and_then(|_| fs::rename(&tmp, &target));
@@ -188,6 +201,18 @@ mod tests {
         let loaded = load(&img);
         assert_eq!(loaded.data, ImageCropData::default());
         assert!(loaded.warning.unwrap().contains("99"));
+    }
+
+    #[test]
+    fn saving_over_an_unknown_version_sidecar_keeps_a_backup() {
+        let dir = tempfile::tempdir().unwrap();
+        let img = dir.path().join("a.jpg");
+        let original = r#"{"formatVersion":99,"future":true}"#;
+        fs::write(sidecar_path(&img), original).unwrap();
+        save(&img, &ImageCropData::default()).unwrap();
+        let bak = dir.path().join("a.jpg.crop.json.bak");
+        assert_eq!(fs::read_to_string(bak).unwrap(), original);
+        assert_eq!(load(&img).warning, None);
     }
 
     #[test]

@@ -7,6 +7,12 @@ interface ImageStore {
   currentImageIndex: number | null;
   skippedEntries: SkippedEntry[];
   setSkippedEntries: (entries: SkippedEntry[]) => void;
+  /** Bumped each time a folder is opened, so auto-save can tell "folder loaded" from "user edited". */
+  folderGeneration: number;
+  /** Messages to show the user: ignored sidecars, failed saves, empty folder. */
+  notices: string[];
+  addNotice: (message: string) => void;
+  clearNotices: () => void;
 
   // Actions
   setImages: (images: ImageFile[]) => void;
@@ -23,6 +29,18 @@ export const useImageStore = create<ImageStore>()(
     images: [],
     currentImageIndex: null,
     skippedEntries: [],
+    folderGeneration: 0,
+    notices: [],
+
+    addNotice: (message) =>
+      set((state) => {
+        if (!state.notices.includes(message)) state.notices.push(message);
+      }),
+
+    clearNotices: () =>
+      set((state) => {
+        state.notices = [];
+      }),
 
     setSkippedEntries: (entries) =>
       set((state) => {
@@ -32,6 +50,7 @@ export const useImageStore = create<ImageStore>()(
     setImages: (images) =>
       set((state) => {
         state.images = images;
+        state.folderGeneration += 1;
         state.currentImageIndex = images.length > 0 ? 0 : null;
       }),
 
