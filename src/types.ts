@@ -31,3 +31,11 @@ export interface ImageFile {
   data: ImageCropData;
   thumbnail?: string; // Base64 thumbnail for display
 }
+
+export interface VersionResult {
+  version_id: string;
+  version_name: string;
+  folder: string;
+  ok: boolean;
+  error: string | null;
+}
