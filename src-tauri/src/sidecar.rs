@@ -51,7 +51,7 @@ pub struct CropVersion {
 #[serde(rename_all = "camelCase")]
 pub struct ImageCropData {
     pub versions: Vec<CropVersion>,
-    pub active_version_id: String,
+    pub active_version_id: Option<String>,
 }
 
 /// What is stored on disk: the crop data plus a format version.
@@ -234,7 +234,7 @@ mod tests {
         // a directory squatting on the temp name makes the write fail before any rename.
         fs::create_dir(temp_path(&img)).unwrap();
         let mut changed = sample();
-        changed.active_version_id = "other".into();
+        changed.active_version_id = Some("other".into());
         assert!(save(&img, &changed).is_err());
         assert_eq!(load(&img).data, sample());
     }
