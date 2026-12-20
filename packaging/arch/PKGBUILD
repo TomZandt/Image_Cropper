@@ -1,0 +1,49 @@
+# Maintainer: Tom Zandt-Valentine
+#
+# Builds Image Cropper from the latest git commit. Works on Arch Linux and
+# Arch-based distros (CachyOS, EndeavourOS, Manjaro). The version is derived
+# from git tags, so it never needs editing by hand (release-please owns tags).
+#
+# Local build and install:  cd packaging/arch && makepkg -si
+pkgname=image-cropper-git
+pkgver=0.0.0
+pkgrel=1
+pkgdesc='Crop images into named versions for different destinations'
+arch=('x86_64' 'aarch64')
+url='https://github.com/TomZandt/Image_Cropper'
+license=('GPL-3.0-or-later')
+depends=('webkit2gtk-4.1' 'gtk3' 'libayatana-appindicator' 'librsvg')
+makedepends=('git' 'rust' 'nodejs' 'npm')
+provides=('image-cropper')
+conflicts=('image-cropper')
+source=("$pkgname::git+$url.git")
+sha256sums=('SKIP')
+
+pkgver() {
+  cd "$pkgname"
+  git describe --long --tags 2>/dev/null | sed 's/^v//;s/\([^-]*-g\)/r\1/;s/-/./g' \
+    || printf '0.0.0.r%s.g%s' "$(git rev-list --count HEAD)" "$(git rev-parse --short HEAD)"
+}
+
+build() {
+  cd "$pkgname"
+  npm ci
+  # Binary only: Arch packages it itself, so skip Tauri's deb/AppImage bundling.
+  npm run tauri build -- --no-bundle
+}
+
+package() {
+  cd "$pkgname"
+  install -Dm755 src-tauri/target/release/image-cropper-app "$pkgdir/usr/bin/image-cropper"
+  install -Dm644 src-tauri/icons/128x128.png "$pkgdir/usr/share/icons/hicolor/128x128/apps/image-cropper.png"
+  install -Dm644 /dev/stdin "$pkgdir/usr/share/applications/image-cropper.desktop" <<DESKTOP
+[Desktop Entry]
+Type=Application
+Name=Image Cropper
+Comment=Crop images into named versions
+Exec=image-cropper
+Icon=image-cropper
+Categories=Graphics;
+DESKTOP
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

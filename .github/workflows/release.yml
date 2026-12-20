@@ -35,10 +35,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { label: linux, os: ubuntu-latest, args: "--bundles deb,appimage" }
+          - { label: linux, os: ubuntu-latest, args: "--bundles deb,rpm,appimage" }
           - { label: macos-arm64, os: macos-latest, args: "--target aarch64-apple-darwin --bundles app,dmg" }
           - { label: macos-x64, os: macos-latest, args: "--target x86_64-apple-darwin --bundles app,dmg" }
-          - { label: windows, os: windows-latest, args: "--bundles nsis" }
+          - { label: windows, os: windows-latest, args: "--bundles nsis,msi" }
     steps:
       - uses: actions/checkout@v4
         with:
