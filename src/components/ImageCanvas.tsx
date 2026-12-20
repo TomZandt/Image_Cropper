@@ -7,7 +7,7 @@ import Konva from 'konva';
 import useImage from 'use-image';
 import { useImageStore, getActiveVersion } from '../stores/imageStore';
 import { ImageFile } from '../types';
-import { applyAspect, ASPECT_PRESETS, aspectRatio, centeredView, clampToBounds, fitToContainer, sourceToView, viewToSource, zoomAt, ViewTransform } from '../lib/crop';
+import { applyAspect, ASPECT_PRESETS, aspectRatio, centeredView, clampToBounds, fitToContainer, sourceToView, viewToSource, zoomAt, MIN_ZOOM, MAX_ZOOM, ViewTransform } from '../lib/crop';
 import { Button } from './ui/button';
 import GridOverlay from './GridOverlay';
 import GridToggles from './GridToggles';
@@ -16,6 +16,7 @@ import { Chip } from './ui/chip';
 import { useOpenFolder } from '../lib/useOpenFolder';
 
 const MIN_SIZE = 5; // view pixels
+const zoomButton = 'h-7 w-7 text-paper/80 transition-colors hover:bg-[#2c2c2c] hover:text-white disabled:pointer-events-none disabled:opacity-30';
 
 const ImageCanvas: React.FC = () => {
   const { images, currentImageIndex, setActiveCrop } = useImageStore();
@@ -54,6 +55,8 @@ const ImageCanvas: React.FC = () => {
     if (view.width > 0) setTransform(centeredView(view, container));
   }, [imageFile?.path, view.width, view.height, container.width, container.height]);
   const t = transform ?? centeredView(view, container);
+  // Buttons zoom about the middle of the stage.
+  const zoomBy = (factor: number) => setTransform(zoomAt(t, { x: container.width / 2, y: container.height / 2 }, factor));
 
   const handleWheel = (e: Konva.KonvaEventObject<WheelEvent>) => {
     e.evt.preventDefault();
@@ -117,18 +120,6 @@ const ImageCanvas: React.FC = () => {
               ))}
             </div>
             <GridToggles />
-            <div className="ml-auto flex items-center gap-3 text-xs text-smoke">
-              <span className="hidden min-[1100px]:inline">Scroll to zoom, drag to pan</span>
-              <span aria-label="Zoom">{Math.round(t.zoom * 100)}%</span>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={resetView}
-                title="Scroll to zoom, drag empty space to pan"
-              >
-                Reset view
-              </Button>
-            </div>
           </>
         ) : (
           <span className="text-xs text-smoke">Crop tools appear when an image is open.</span>
@@ -183,6 +174,9 @@ const ImageCanvas: React.FC = () => {
                 stroke="#edede6"
                 strokeWidth={1}
                 strokeScaleEnabled={false}
+                shadowColor="#000000"
+                shadowBlur={3}
+                shadowOpacity={0.9}
                 draggable
                 onDragMove={(e) => {
                   // Local (zoom-independent) coordinates, so zoom/pan never matter here.
@@ -231,13 +225,29 @@ const ImageCanvas: React.FC = () => {
           </div>
         )}
         {imageFile && cropRect && activeVersion && (
-          <p
-            className="pointer-events-none absolute bottom-2 left-3 border border-line bg-stage/85 px-2 py-1 text-xs text-paper/90"
-            aria-label="Crop size"
-          >
-            {Math.round(activeVersion.crop.width)} x {Math.round(activeVersion.crop.height)} px
-            <span className="text-smoke"> | {activeVersion.name}</span>
-          </p>
+          <div className="pointer-events-none absolute inset-x-3 bottom-2 flex items-end justify-between gap-3 text-xs">
+            <p className="border border-line bg-stage/85 px-2 py-1 text-paper/90" aria-label="Crop size">
+              {Math.round(activeVersion.crop.width)} x {Math.round(activeVersion.crop.height)} px
+              <span className="text-smoke"> | {activeVersion.name}</span>
+            </p>
+            <div className="pointer-events-auto flex items-center gap-2">
+              <span className="hidden bg-stage/85 px-2 py-1 text-smoke min-[1100px]:inline">Scroll to zoom, drag to pan</span>
+              <div className="flex items-center border border-line bg-stage/85" role="group" aria-label="Zoom">
+                <button type="button" className={zoomButton} onClick={() => zoomBy(1 / 1.5)} disabled={t.zoom <= MIN_ZOOM} aria-label="Zoom out">
+                  -
+                </button>
+                <span className="min-w-12 px-1 text-center tabular-nums text-paper/90" aria-label="Zoom level">
+                  {Math.round(t.zoom * 100)}%
+                </span>
+                <button type="button" className={zoomButton} onClick={() => zoomBy(1.5)} disabled={t.zoom >= MAX_ZOOM} aria-label="Zoom in">
+                  +
+                </button>
+                <button type="button" className={`${zoomButton} border-l border-line px-2.5`} onClick={resetView} title="Fit the image to the window">
+                  Fit
+                </button>
+              </div>
+            </div>
+          </div>
         )}
       </div>
     </main>

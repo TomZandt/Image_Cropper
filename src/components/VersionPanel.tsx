@@ -262,12 +262,6 @@ const VersionPanel: React.FC = () => {
               </select>
             </label>
             <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 border-t border-line pt-3 text-xs">
-              <dt className="text-smoke">Aspect</dt>
-              <dd className="text-right text-paper">{activeVersion.aspect}</dd>
-              <dt className="text-smoke">Crop (source px)</dt>
-              <dd className="text-right tabular-nums text-paper">
-                {activeVersion.crop.width} x {activeVersion.crop.height}
-              </dd>
               <dt className="text-smoke">Offset</dt>
               <dd className="text-right tabular-nums text-paper">
                 {activeVersion.crop.x}, {activeVersion.crop.y}
