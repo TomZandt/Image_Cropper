@@ -64,3 +64,17 @@ export function applyAspect(rect: Rect, ratio: number, bounds: Size): Rect {
 function clamp(v: number, lo: number, hi: number): number {
   return Math.min(Math.max(v, lo), hi);
 }
+
+/** Largest size with the source's aspect ratio that fits inside the container. */
+export function fitToContainer(source: Size, container: Size): Size {
+  if (container.width <= 0 || container.height <= 0 || source.width <= 0 || source.height <= 0) {
+    return { width: 0, height: 0 };
+  }
+  const scale = Math.min(container.width / source.width, container.height / source.height);
+  return { width: source.width * scale, height: source.height * scale };
+}
+
+/** A new version starts as the full image. */
+export function fullCrop(source: Size): Crop {
+  return { x: 0, y: 0, width: source.width, height: source.height };
+}

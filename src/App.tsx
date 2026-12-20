@@ -1,3 +1,4 @@
+import { fullCrop } from "./lib/crop";
 import { useEffect } from "react";
 import "./App.css";
 import Toolbar from "./components/Toolbar";
@@ -38,31 +39,20 @@ function App() {
     loadThumbnail();
   }, [currentImage]);
 
-  // Effect to update the crop data in the store when the image dimensions are known
+  // A version with no crop yet starts as the full image, in source pixels
   useEffect(() => {
-    if (currentImage && currentImage.thumbnail) {
-      const img: HTMLImageElement = new window.Image();
-      img.src = currentImage.thumbnail;
-      img.onload = () => {
-        const activeVersion = currentImage.data.versions.find(
-          (v) => v.id === currentImage.data.activeVersionId
-        );
-        if (activeVersion && activeVersion.crop.width === 0 && activeVersion.crop.height === 0) {
-          // Initialize crop to full image if not set
-          const updatedVersions = currentImage.data.versions.map((v) =>
-            v.id === currentImage.data.activeVersionId
-              ? { ...v, crop: { x: 0, y: 0, width: img.width, height: img.height } }
-              : v
-          );
-          updateImageCropData(currentImage.path, {
-            ...currentImage.data,
-            versions: updatedVersions,
-          });
-        }
-      };
-    }
+    if (!currentImage || !currentImage.originalWidth || !currentImage.originalHeight) return;
+    const full = fullCrop({ width: currentImage.originalWidth, height: currentImage.originalHeight });
+    let changed = false;
+    const versions = currentImage.data.versions.map((v) => {
+      if (v.crop.width === 0 && v.crop.height === 0) {
+        changed = true;
+        return { ...v, crop: full };
+      }
+      return v;
+    });
+    if (changed) updateImageCropData(currentImage.path, { ...currentImage.data, versions });
   }, [currentImage, updateImageCropData]);
-
 
   return (
     <div className="flex flex-col h-screen bg-gray-900 text-white">
