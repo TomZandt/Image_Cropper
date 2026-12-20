@@ -128,7 +128,7 @@ const VersionPanel: React.FC = () => {
     if (e.key === 'Enter') fn();
   };
   const inputClass =
-    'h-8 w-full border-b border-line bg-transparent px-0 text-[13px] text-paper outline-none transition-colors hover:border-smoke focus:border-lime aria-[invalid=true]:border-danger';
+    'h-8 w-full border-b border-line-strong bg-transparent px-0 text-[13px] text-paper outline-none transition-colors hover:border-smoke focus:border-lime aria-[invalid=true]:border-danger';
   const labelClass = 'block text-xs text-smoke';
   const errorClass = 'mt-1 block text-xs text-danger';
 
@@ -194,7 +194,7 @@ const VersionPanel: React.FC = () => {
             <div className="space-y-1.5 border-y border-line p-3">
               <select
                 aria-label="Add version"
-                className="h-8 w-full cursor-pointer border border-line bg-panel px-2 text-[13px] text-paper outline-none transition-colors hover:border-smoke focus:border-lime"
+                className="h-8 w-full cursor-pointer border border-line-strong bg-panel px-2 text-[13px] text-paper outline-none transition-colors hover:border-smoke focus:border-lime"
                 value=""
                 onChange={(e) => {
                   const value = e.target.value;

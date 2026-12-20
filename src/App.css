@@ -21,6 +21,7 @@
   --color-panel: var(--panel);
   --color-raised: var(--raised);
   --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
   --color-smoke: var(--smoke);
   --color-paper: var(--paper);
   --color-lime: var(--lime);
@@ -66,8 +67,11 @@
   --radius: 0.25rem;
   --stage: #000000;
   --panel: #161616;
-  --raised: #202020;
+  --raised: #262626;
   --line: rgb(237 237 230 / 0.16);
+  /* Outlines of things you can press or choose: strong enough to read on any screen. */
+  --line-strong: rgb(237 237 230 / 0.34);
+  color-scheme: dark;
   --paper: #edede6;
   --smoke: #85857d;
   --lime: #d2ff00;
@@ -135,4 +139,14 @@
 .image-in { animation: image-in 160ms ease-out; }
 @media (prefers-reduced-motion: reduce) {
   .image-in { animation: none; }
+}
+
+/* Draw drop-downs ourselves so every OS (GTK, Windows, macOS) shows the same control, not its own theme. */
+select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 1.75rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' fill='none' stroke='%23edede6' stroke-width='1.4'%3E%3Cpath d='M1 1l4 4 4-4'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.5rem center;
 }

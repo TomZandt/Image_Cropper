@@ -12,7 +12,7 @@ const buttonVariants = cva(
         default: "bg-raised text-paper hover:bg-[#2c2c2c] hover:text-white",
         primary: "bg-paper text-stage hover:bg-white",
         destructive: "bg-transparent text-danger hover:bg-[#2c2c2c]",
-        outline: "border border-line bg-transparent text-paper hover:bg-[#2c2c2c] hover:text-white",
+        outline: "border border-line-strong bg-transparent text-paper hover:bg-[#2c2c2c] hover:text-white",
         secondary: "bg-raised text-paper hover:bg-[#2c2c2c] hover:text-white",
         ghost: "text-smoke hover:bg-[#2c2c2c] hover:text-white",
         link: "text-paper underline-offset-4 hover:underline",

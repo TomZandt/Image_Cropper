@@ -129,7 +129,7 @@ const ImageCanvas: React.FC = () => {
       <div ref={containerRef} className="relative min-h-0 min-w-0 flex-1 overflow-hidden p-6">
         {!imageFile || !image || !cropRect ? (
           <div className="flex h-full items-center justify-center">
-            <div className="flex max-w-md flex-col items-center gap-3 border border-dashed border-line px-10 py-12 text-center">
+            <div className="flex max-w-md flex-col items-center gap-3 border border-dashed border-line-strong px-10 py-12 text-center">
               <p className="font-display text-4xl uppercase tracking-wide text-paper/90">
                 {images.length === 0 ? 'Open a folder' : 'Select an image'}
               </p>
@@ -228,10 +228,10 @@ const ImageCanvas: React.FC = () => {
         {imageFile && cropRect && activeVersion && (
           <div className="pointer-events-none absolute inset-x-3 bottom-2 flex flex-wrap items-end justify-between gap-x-3 gap-y-1.5 text-xs">
             <div className="flex items-end gap-2">
-              <p className="whitespace-nowrap border border-line bg-stage/85 px-2 py-1 text-paper/90" aria-label="Crop size">
+              <p className="whitespace-nowrap border border-line-strong bg-stage/85 px-2 py-1 text-paper/90" aria-label="Crop size">
                 {Math.round(activeVersion.crop.width)} x {Math.round(activeVersion.crop.height)} px
               </p>
-            <div className="pointer-events-auto flex items-center border border-line bg-stage/85" role="group" aria-label="Edit">
+            <div className="pointer-events-auto flex items-center border border-line-strong bg-stage/85" role="group" aria-label="Edit">
               <Button variant="ghost" size="sm" className="h-7 rounded-none" onClick={() => undo(imageFile.path)} disabled={!history[imageFile.path]?.past.length} title="Undo (Ctrl+Z)">
                 Undo
               </Button>
@@ -251,7 +251,7 @@ const ImageCanvas: React.FC = () => {
             </div>
             <div className="pointer-events-auto flex items-center gap-2">
               <span className="hidden whitespace-nowrap bg-stage/85 px-2 py-1 text-smoke min-[1500px]:inline">Scroll to zoom, drag to pan</span>
-              <div className="flex items-center border border-line bg-stage/85" role="group" aria-label="Zoom" title="Scroll to zoom, drag to pan">
+              <div className="flex items-center border border-line-strong bg-stage/85" role="group" aria-label="Zoom" title="Scroll to zoom, drag to pan">
                 <button type="button" className={zoomButton} onClick={() => zoomBy(1 / 1.5)} disabled={t.zoom <= MIN_ZOOM} aria-label="Zoom out">
                   -
                 </button>
@@ -261,7 +261,7 @@ const ImageCanvas: React.FC = () => {
                 <button type="button" className={zoomButton} onClick={() => zoomBy(1.5)} disabled={t.zoom >= MAX_ZOOM} aria-label="Zoom in">
                   +
                 </button>
-                <button type="button" className={`${zoomButton} border-l border-line px-2.5`} onClick={resetView} title="Fit the image to the window">
+                <button type="button" className={`${zoomButton} border-l border-line-strong px-2.5`} onClick={resetView} title="Fit the image to the window">
                   Fit
                 </button>
               </div>
