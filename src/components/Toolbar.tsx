@@ -1,13 +1,14 @@
-import React, { useCallback, useEffect } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { stepIndex, keyToStep } from '../lib/navigation';
 import { invoke } from '@tauri-apps/api/core';
 import { useImageStore } from '../stores/imageStore';
-import { ImageFile, ImageCropData, ScanResult } from '../types';
+import { ImageFile, ImageCropData, ScanResult, VersionResult } from '../types';
 import { v4 as uuidv4 } from 'uuid';
 import { Button } from '../components/ui/button';
 
 const Toolbar: React.FC = () => {
   const { images, currentImageIndex, setImages, setCurrentImageIndex, skippedEntries, setSkippedEntries } = useImageStore();
+  const [exportResults, setExportResults] = useState<VersionResult[]>([]);
 
   const handleOpenFolder = async () => {
     try {
@@ -50,26 +51,22 @@ const Toolbar: React.FC = () => {
   };
 
   const handleExport = async () => {
-    if (images.length === 0) {
-      console.warn('No images to export.');
-      return;
-    }
-    // Implement actual export logic using export_versions
     const currentImage = currentImageIndex !== null ? images[currentImageIndex] : undefined;
-    if (currentImage) {
-      try {
-        // For simplicity, let's assume output_dir is a fixed "exports" folder in the user's documents directory
-        // In a real app, you'd let the user select this.
-        const outputDir = await invoke('path_to_resource', { path: 'DOWNLOADS' }); // Example: using a Tauri path plugin
-        await invoke('export_versions', {
-          imagePath: currentImage.path,
-          versions: currentImage.data.versions,
-          outputDir: `${outputDir}/ImageCropperExports`,
-        });
-        console.log('Export completed!');
-      } catch (error) {
-        console.error('Error during export:', error);
-      }
+    if (!currentImage) return;
+    try {
+      const outputDir: string | null = await invoke('select_folder');
+      if (!outputDir) return;
+      const results: VersionResult[] = await invoke('export_versions', {
+        imagePath: currentImage.path,
+        versions: currentImage.data.versions,
+        outputDir,
+      });
+      setExportResults(results);
+    } catch (error) {
+      console.error('Error during export:', error);
+      setExportResults([
+        { versionId: '', versionName: 'Export', folder: '', ok: false, error: String(error) },
+      ]);
     }
   };
 
@@ -110,10 +107,19 @@ const Toolbar: React.FC = () => {
         <Button onClick={handleNextImage} disabled={images.length === 0}>
           Next
         </Button>
-        <Button onClick={handleExport} disabled={images.length === 0}>
-          Export All
+        <Button onClick={handleExport} disabled={currentImageIndex === null}>
+          Export
         </Button>
       </div>
+      {exportResults.length > 0 && (
+        <ul className="text-sm" aria-label="Export results">
+          {exportResults.map((r, i) => (
+            <li key={`${r.versionId}-${i}`} className={r.ok ? 'text-green-400' : 'text-red-400'}>
+              {r.versionName}: {r.ok ? `exported to ${r.folder}` : `failed (${r.error})`}
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
     {skippedEntries.length > 0 && (
       <details className="px-4 py-2 text-sm bg-amber-100 text-amber-900">
