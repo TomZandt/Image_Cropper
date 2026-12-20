@@ -8,7 +8,7 @@ A cross-platform desktop app for cropping photos into several named versions (fo
 - Several crop versions per image. Each stores its crop rectangle in source pixels, so it is exact whatever the zoom.
 - Remembers recent folders and where you last exported: the folder picker opens beside the last folder, and the start screen lists the last five.
 - Zoom and pan; one composition guide at a time (thirds, centre cross, fine grid, diagonals, golden spiral, safe margin), G to cycle; undo and redo.
-- Aspect presets (Freeform, 1:1, 4:3, 16:9, 9:16) with a lock.
+- Aspect lock (Freeform, 1:1, 4:5, 4:3, 3:2, 16:9, 9:16) and an Add version menu with six ready-made sizes (Square, Portrait, Story, Widescreen, Photo, Link card).
 - Per version: editable name, JPEG quality, long edge and output format.
 - Version presets: Instagram 1:1 and YouTube 16:9.
 - Thumbnails and exports respect EXIF orientation.
