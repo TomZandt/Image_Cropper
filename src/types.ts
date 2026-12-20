@@ -22,7 +22,8 @@ export interface CropVersion {
 
 export interface ImageCropData {
   versions: CropVersion[];
-  activeVersionId: string;
+  /** The version being edited, or null when there are no versions. */
+  activeVersionId: string | null;
 }
 
 export interface ImageFile {

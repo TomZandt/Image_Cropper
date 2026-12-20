@@ -32,7 +32,7 @@ const Toolbar: React.FC = () => {
                 export: { longEdge: 1080, jpegQuality: 90 },
               },
             ],
-            activeVersionId: '', // Will be set to the first version's ID
+            activeVersionId: null, // Set to the first version's ID below
           };
           defaultCropData.activeVersionId = defaultCropData.versions[0].id;
 

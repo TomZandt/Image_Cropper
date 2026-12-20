@@ -1,3 +1,4 @@
+import { removeVersion } from '../lib/versions';
 import { create } from 'zustand';
 import { SkippedEntry, ImageFile, ImageCropData, CropVersion, Crop, ExportSettings } from '../types';
 import { immer } from 'zustand/middleware/immer';
@@ -83,11 +84,7 @@ export const useImageStore = create<ImageStore>()(
       set((state) => {
         const image = state.images.find((img: ImageFile) => img.path === imagePath);
         if (image) {
-          image.data.versions = image.data.versions.filter((v: CropVersion) => v.id !== versionId);
-          // If the deleted version was active, set the first remaining version as active, or null
-          if (image.data.activeVersionId === versionId) {
-            image.data.activeVersionId = image.data.versions.length > 0 ? image.data.versions[0].id : '';
-          }
+          image.data = removeVersion(image.data, versionId);
         }
       }),
   }))
