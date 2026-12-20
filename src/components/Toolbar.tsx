@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useCallback, useEffect } from 'react';
+import { stepIndex, keyToStep } from '../lib/navigation';
 import { invoke } from '@tauri-apps/api/core';
 import { useImageStore } from '../stores/imageStore';
 import { ImageFile, ImageCropData } from '../types';
@@ -70,19 +71,28 @@ const Toolbar: React.FC = () => {
     }
   };
 
-  const handleNextImage = () => {
-    if (currentImageIndex !== null && images.length > 0) {
-      const nextIndex = (currentImageIndex + 1) % images.length;
-      setCurrentImageIndex(nextIndex);
-    }
-  };
+  const step = useCallback(
+    (delta: 1 | -1) => {
+      const next = stepIndex(currentImageIndex, images.length, delta);
+      if (next !== null) setCurrentImageIndex(next);
+    },
+    [currentImageIndex, images.length, setCurrentImageIndex],
+  );
 
-  const handlePreviousImage = () => {
-    if (currentImageIndex !== null && images.length > 0) {
-      const prevIndex = (currentImageIndex - 1 + images.length) % images.length;
-      setCurrentImageIndex(prevIndex);
-    }
-  };
+  const handleNextImage = () => step(1);
+  const handlePreviousImage = () => step(-1);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const delta = keyToStep(e as unknown as Parameters<typeof keyToStep>[0]);
+      if (delta !== null) {
+        e.preventDefault();
+        step(delta);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [step]);
 
   return (
     <div className="flex items-center justify-between p-4 bg-gray-800 text-white">
