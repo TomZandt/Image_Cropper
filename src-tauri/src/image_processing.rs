@@ -7,6 +7,7 @@ use image::codecs::jpeg::JpegEncoder;
 use image::codecs::png::PngEncoder;
 use image::ImageEncoder; // For the trait
 
+#[allow(clippy::too_many_arguments)] // TODO: take &Crop and &ExportSettings instead
 pub fn process_and_save_image(
     source_path: &PathBuf,
     output_path: &PathBuf,

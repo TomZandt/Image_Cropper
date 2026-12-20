@@ -4,7 +4,7 @@ mod image_processing;
 use std::path::PathBuf;
 use std::fs;
 use image::{io::Reader as ImageReader, GenericImageView, ImageFormat};
-use tauri_plugin_dialog::{DialogExt, FilePath}; // Import DialogExt and FilePath for the dialog plugin
+use tauri_plugin_dialog::DialogExt;
 use base64::{engine::general_purpose, Engine as _};
 use std::io::Cursor;
 
@@ -56,12 +56,13 @@ fn get_image_base64(path: PathBuf, max_dimension: Option<u32>) -> Result<String,
 
 // Tauri command to open a folder selection dialog
 #[tauri::command]
-fn select_folder(app_handle: tauri::AppHandle) -> Option<String> {
-    let (tx, rx) = std::sync::mpsc::channel();
-    app_handle.dialog().file().pick_folder(move |path: Option<FilePath>| {
-        tx.send(path.map(|fp| fp.to_string())).unwrap(); // Convert FilePath to String
-    });
-    rx.recv().unwrap()
+async fn select_folder(app_handle: tauri::AppHandle) -> Option<String> {
+    // async commands run off the main thread, so the dialog can use it while we wait
+    app_handle
+        .dialog()
+        .file()
+        .blocking_pick_folder()
+        .map(|fp| fp.to_string())
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
