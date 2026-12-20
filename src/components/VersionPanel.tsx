@@ -3,6 +3,7 @@ import React from 'react';
 import { useImageStore } from '../stores/imageStore';
 import { CropVersion, Crop, ExportSettings } from '../types';
 import { v4 as uuidv4 } from 'uuid'; // For generating unique IDs
+import { fullCrop } from '../lib/crop';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 import { Button } from '../components/ui/button';
 
@@ -17,7 +18,10 @@ const VersionPanel: React.FC = () => {
   const handleAddVersion = () => {
     if (currentImage) {
       const newVersionId = uuidv4();
-      const defaultCrop: Crop = { x: 0, y: 0, width: 100, height: 100 }; // Placeholder
+      const defaultCrop: Crop = fullCrop({
+        width: currentImage.originalWidth ?? 0,
+        height: currentImage.originalHeight ?? 0,
+      }); // a new version starts as the full image
       const defaultExport: ExportSettings = { longEdge: 1080, jpegQuality: 90 };
       const newVersion: CropVersion = {
         id: newVersionId,
