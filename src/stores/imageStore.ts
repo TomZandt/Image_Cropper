@@ -1,11 +1,13 @@
 import { create } from 'zustand';
-import { ImageFile, ImageCropData, CropVersion, Crop, ExportSettings } from '../types';
+import { SkippedEntry, ImageFile, ImageCropData, CropVersion, Crop, ExportSettings } from '../types';
 import { immer } from 'zustand/middleware/immer';
 
 interface ImageStore {
   images: ImageFile[];
   currentImageIndex: number | null;
-  
+  skippedEntries: SkippedEntry[];
+  setSkippedEntries: (entries: SkippedEntry[]) => void;
+
   // Actions
   setImages: (images: ImageFile[]) => void;
   setCurrentImageIndex: (index: number) => void;
@@ -20,6 +22,12 @@ export const useImageStore = create<ImageStore>()(
   immer((set) => ({
     images: [],
     currentImageIndex: null,
+    skippedEntries: [],
+
+    setSkippedEntries: (entries) =>
+      set((state) => {
+        state.skippedEntries = entries;
+      }),
 
     setImages: (images) =>
       set((state) => {

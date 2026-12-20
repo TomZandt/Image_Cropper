@@ -40,3 +40,13 @@ export interface ThumbnailResult {
   originalWidth: number;
   originalHeight: number;
 }
+
+export interface SkippedEntry {
+  name: string;
+  reason: string;
+}
+
+export interface ScanResult {
+  images: { path: string; name: string }[];
+  skipped: SkippedEntry[];
+}
