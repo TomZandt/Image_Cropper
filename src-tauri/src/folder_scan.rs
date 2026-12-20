@@ -236,7 +236,7 @@ mod tests {
                 crop: sidecar::Crop { x: 1, y: 2, width: 3, height: 4 },
                 export: sidecar::ExportSettings { long_edge: 800, jpeg_quality: 80, format: None },
             }],
-            active_version_id: "v1".into(),
+            active_version_id: Some("v1".into()),
         };
         sidecar::save(&d.path().join("a.jpg"), &data).unwrap();
         fs::write(d.path().join("b.jpg.crop.json"), "not json").unwrap();
