@@ -134,7 +134,7 @@ mod tests {
         let src = test_support::write_oriented_jpeg(dir.path(), 6);
         // Upright image is 32x64: red on top, blue below. Crop the bottom half.
         let out = dir.path().join("out.png");
-        process_and_save_image(&src, &out, 0, 32, 32, 32, 0, 90).unwrap();
+        process_and_save_image(&src, &out, 0, 32, 32, 32, 0, 90, ImageFormat::Png).unwrap();
         let img = image::open(&out).unwrap();
         assert_eq!(img.dimensions(), (32, 32));
         let p = img.get_pixel(16, 16);
