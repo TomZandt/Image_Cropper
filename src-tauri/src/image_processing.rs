@@ -3,7 +3,7 @@ use anyhow::{anyhow, Result};
 use image::codecs::jpeg::JpegEncoder;
 use image::codecs::png::PngEncoder;
 use image::ImageEncoder;
-use image::{DynamicImage, GenericImageView, ImageFormat, ImageReader};
+use image::{DynamicImage, GenericImageView, ImageDecoder, ImageFormat, ImageReader};
 use std::fs::File;
 use std::path::Path;
 
@@ -34,10 +34,15 @@ fn exif_orientation(path: &Path) -> u32 {
         .unwrap_or(1)
 }
 
-/// Decode an image and apply its EXIF orientation, so every caller (thumbnail,
-/// crop, export) works in the same upright pixel space.
+/// Decode an image, convert it to sRGB and apply its EXIF orientation, so every caller
+/// (thumbnail, crop, export) works in the same upright, colour-correct pixel space.
 pub fn open_upright(path: &Path) -> Result<DynamicImage> {
-    let img = ImageReader::open(path)?.decode()?;
+    let mut decoder = ImageReader::open(path)?
+        .with_guessed_format()?
+        .into_decoder()?;
+    // A missing or unreadable profile just means "treat as sRGB".
+    let icc = decoder.icc_profile().ok().flatten();
+    let img = crate::color::to_srgb(DynamicImage::from_decoder(decoder)?, icc.as_deref());
     Ok(match exif_orientation(path) {
         2 => img.fliph(),
         3 => img.rotate180(),

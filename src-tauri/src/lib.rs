@@ -1,3 +1,4 @@
+mod color;
 mod commands;
 mod folder_scan;
 mod image_jobs;

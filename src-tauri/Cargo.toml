@@ -25,6 +25,7 @@ base64 = "0.23"
 rayon = "1.10"
 anyhow = "1.0"
 kamadak-exif = "0.6.2"
+moxcms = "0.9.3"
 
 [dev-dependencies]
 tempfile = "3"
