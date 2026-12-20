@@ -118,7 +118,7 @@ function App() {
   return (
     <div className="flex h-screen flex-col bg-panel text-paper">
       <Toolbar />
-      <div className="flex min-h-0 flex-1">
+      <div className="flex min-h-0 flex-1 portrait:flex-col">
         <ImageList />
         <ImageCanvas />
         <VersionPanel />

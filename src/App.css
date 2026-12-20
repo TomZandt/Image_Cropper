@@ -5,6 +5,8 @@
 @plugin "tailwindcss-animate";
 
 @custom-variant dark (&:is(.dark *));
+/* Tall or near-square windows, such as a half-screen tile, stack the panels instead of three columns. */
+@custom-variant portrait (@media (max-aspect-ratio: 11/10));
 
 /*
   Look: the "Hairline" chrome shared with tomzandtvalentine.co.uk and ScopeCreep.

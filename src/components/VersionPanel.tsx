@@ -123,13 +123,17 @@ const VersionPanel: React.FC = () => {
   const versions = currentImage?.data.versions ?? [];
 
   return (
-    <aside aria-label="Versions" className="flex w-64 shrink-0 min-[1100px]:w-72 flex-col border-l border-line bg-panel">
+    <aside
+      aria-label="Versions"
+      className="order-3 flex w-64 shrink-0 flex-col border-l border-line bg-panel min-[1100px]:w-72 portrait:h-[40%] portrait:max-h-[26rem] portrait:min-h-[14rem] portrait:w-full portrait:border-l-0 portrait:border-t"
+    >
       <div className="flex h-9 shrink-0 items-center justify-between border-b border-line px-3">
         <span className="text-xs text-smoke">Versions</span>
         <span className="text-xs text-smoke">{versions.length}</span>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div className="min-h-0 flex-1 overflow-y-auto portrait:grid portrait:grid-cols-2 portrait:overflow-hidden">
+        <div className="portrait:min-h-0 portrait:overflow-y-auto portrait:border-r portrait:border-line">
         {currentImage ? (
           <>
             <ul>
@@ -183,9 +187,10 @@ const VersionPanel: React.FC = () => {
         ) : (
           <p className="p-3 text-xs text-smoke">Select an image to see its versions.</p>
         )}
+        </div>
 
         {activeVersion && (
-          <div className="space-y-4 p-3">
+          <div className="space-y-4 p-3 portrait:min-h-0 portrait:overflow-y-auto">
             <div className="text-xs text-smoke">Settings for {activeVersion.name}</div>
             <label className={labelClass}>
               Name
