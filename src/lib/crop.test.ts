@@ -124,6 +124,10 @@ test("an image with several versions, none opened, has no crop yet", () => {
   assert.equal(hasNoCropYet([version(emptyCrop), version(emptyCrop), version(emptyCrop)]), true);
 });
 
+test("an image with no Crop versions at all counts as no crop yet", () => {
+  assert.equal(hasNoCropYet([]), true);
+});
+
 test("an image with a crop in any one version has a crop", () => {
   const cropped = { x: 10, y: 10, width: 100, height: 50 };
   assert.equal(hasNoCropYet([version(emptyCrop), version(cropped)]), false);
