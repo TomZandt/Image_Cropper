@@ -48,3 +48,42 @@ test("an ADR missing from the index fails, naming it", () => {
     assert.match(problems[0], /0003-third\.md/);
   });
 });
+
+// Node version: README minimum = package.json engines; .nvmrc major = every workflow's node-version.
+const nodeSet = {
+  ...goodSet,
+  "README.md": "Requirements: Node.js (version in [.nvmrc](.nvmrc); 22.18 is the minimum).\n",
+  ".nvmrc": "26\n",
+  "package.json": JSON.stringify({ engines: { node: ">=22.18" }, scripts: { test: "x" } }),
+  ".github/workflows/ci.yml": "steps:\n  - uses: actions/setup-node@v4\n    with:\n      node-version: 26\n",
+};
+
+test("matching Node versions pass", () => {
+  withDocs(nodeSet, (root) => assert.deepEqual(checkDocs(root), []));
+});
+
+test("a README Node minimum that differs from package.json engines fails", () => {
+  withDocs({ ...nodeSet, "README.md": "Node.js (22.12 is the minimum).\n" }, (root) => {
+    const problems = checkDocs(root);
+    assert.equal(problems.length, 1);
+    assert.match(problems[0], /22\.12/);
+    assert.match(problems[0], /22\.18/);
+  });
+});
+
+test("a workflow Node version that differs from .nvmrc fails, naming the workflow", () => {
+  withDocs({ ...nodeSet, ".github/workflows/ci.yml": "with:\n  node-version: 24\n" }, (root) => {
+    const problems = checkDocs(root);
+    assert.equal(problems.length, 1);
+    assert.match(problems[0], /ci\.yml/);
+  });
+});
+
+// Commands: every `npm run <script>` named in a document exists in package.json.
+test("an npm script named in the docs that package.json lacks fails", () => {
+  withDocs({ ...nodeSet, "docs/guide.md": "Run `npm run nope` then `npm run test`.\n" }, (root) => {
+    const problems = checkDocs(root);
+    assert.equal(problems.length, 1);
+    assert.match(problems[0], /nope/);
+  });
+});
