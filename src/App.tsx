@@ -8,6 +8,8 @@ import VersionPanel from "./components/VersionPanel";
 import { useImageStore } from "./stores/imageStore";
 import { invoke } from "@tauri-apps/api/core";
 import { useDropFolder } from "./lib/useDropFolder";
+import { useLoadFolder } from "./lib/useOpenFolder";
+import { useRecentStore } from "./stores/recentStore";
 import type { ThumbnailResult } from "./types";
 import { createAutosaver } from "./lib/autosave";
 import { isQuiet, markQuiet } from "./lib/quiet";
@@ -30,6 +32,17 @@ const autosaver = createAutosaver({
 
 function App() {
   const dragging = useDropFolder();
+  const loadFolder = useLoadFolder();
+
+  // A returning user lands in the folder they were last working in, if it is still there.
+  useEffect(() => {
+    const last = useRecentStore.getState().folders[0];
+    if (last && useImageStore.getState().images.length === 0) {
+      useImageStore.getState().setBusy("open");
+      void loadFolder(last).finally(() => useImageStore.getState().setBusy(null));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const { images, currentImageIndex, updateImageCropData, setImageThumbnail, setImagePreview } = useImageStore();
   const currentImage = currentImageIndex !== null ? images[currentImageIndex] : undefined;
 
