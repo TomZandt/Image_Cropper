@@ -21,5 +21,6 @@ This repo follows the mattpocock / aihero.dev workflow. Specs and tickets live i
 - **Test seams** (agreed): test only at the seams listed in `CONTRIBUTING.md` and prefer them over adding new ones.
 - **Docs:** each fact has one owning document (map in `CONTRIBUTING.md`). A change in behaviour updates the owning document in the same PR; run `npm run check:docs`.
 - **Commits and PRs:** Conventional Commits; squash-merge with the PR title as the commit (CI lints it). Versions are SemVer and automatic via release-please, so never edit version numbers by hand. See `CONTRIBUTING.md`.
+- **Merging:** queue it with `gh pr merge --auto --squash` once the PR is ready. Never merge the "chore: release" PR; that is the owner's release button.
 - **Multi-OS:** every change must work on Linux, macOS and Windows; follow the rules in `CONTRIBUTING.md` (safe paths and names, case-insensitive file systems, async commands, committed lockfiles).
 - Reference the ticket in the commit or PR (`Closes #n`).
