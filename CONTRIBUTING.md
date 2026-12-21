@@ -49,15 +49,17 @@ title.
 1. **Branch.** Everyone, people and agents alike, works on a branch and opens a pull request into `main`.
    CI must pass (lint, docs, then Linux), and the PR title is a Conventional Commit. PRs are squash-merged.
    Agents queue the merge with `gh pr merge --auto --squash`, and GitHub merges once the required checks pass.
-   Agents never merge the "chore: release" pull request: merging it is the release, and only the owner does that.
+   Agents never merge the "chore(main): release" pull request (its branch starts `release-please--`): merging it is the release, and only the owner does that.
 2. **`main` is the live development line.** Merging to `main` does not release anything.
 3. **Try it before releasing.** Build locally with `npm run tauri build` from `main` or from any branch. To get
    installers for all three systems without a local setup, run **Actions > Test build > Run workflow** and pick a
    branch, tag or commit. The files are attached to that run for 14 days and are unsigned.
-4. **Release when ready.** After each merge, release-please keeps one open pull request titled "chore: release X.Y.Z",
-   with the next version worked out from the Conventional Commits since the last tag, and the changelog. That pull
-   request is the release button: merging it tags `vX.Y.Z`, publishes the GitHub release and attaches the Linux,
-   macOS and Windows installers (`.github/workflows/release.yml`), after running the Rust tests on all three first. Leave it open until you want to ship.
+4. **Release when ready.** After each merge, release-please keeps one open pull request titled "chore(main): release X.Y.Z",
+   with the next version worked out from the Conventional Commits since the last tag, and the changelog. Leave it
+   open until you want to ship. Merging it tags `vX.Y.Z` and creates a **draft** release. The workflow
+   (`.github/workflows/release.yml`) then tests the tagged code, builds the Linux, macOS and Windows installers,
+   and stops at the first failure. When everything has passed it asks you to approve: open the run in GitHub
+   Actions and choose **Review deployments > release > Approve**. That publishes the release. Agents never approve it.
 
 ## Versions: Semantic Versioning
 
@@ -82,6 +84,46 @@ The app ships on Linux, macOS and Windows, but pull request CI runs on Linux onl
 - Tauri commands that do real work or open dialogs must be `async`; a plain
   `fn` runs on the main thread and freezes or deadlocks the window.
 - Commit `Cargo.lock` and `package-lock.json`; CI uses `npm ci` and `--locked`.
+
+## Several agents at once
+
+Run as many agents as you like. These rules keep them out of each other's way and keep work from being lost.
+
+- **One agent, one worktree, one branch.** Each agent starts from fresh `main` in its own folder:
+  `git worktree add .claude/worktrees/<name> -b <type>/<name> origin/main`. Git refuses to check out the same
+  branch in two worktrees, so two agents cannot edit the same files by accident. Put the issue number in the
+  branch name (`spec-45-...`) so names never clash.
+- **Work is never lost.** Every piece of work ends in exactly one of two states: an In-flight branch that stays
+  until its pull request merges, or a merged pull request followed by cleanup. Nothing in between: an agent
+  commits everything before it stops, and tidy refuses to remove anything that holds work.
+- **Stay inside the repo folder.** Agent workspaces go in `.claude/worktrees/`, scratch in `.scratch/`; both are
+  git-ignored. Never create worktrees, clones or scratch files elsewhere on the machine (not `~`, not `/tmp`).
+- **Stay in your lane.** Never commit to `main`, never edit another agent's worktree, and never push to or
+  force-push a branch you did not create.
+- **Commit as you go.** Committed work survives a crash; uncommitted work does not. A branch is pushed when its
+  pull request opens, and from then on GitHub holds a copy.
+- **Rebase before the pull request.** `git fetch origin && git rebase origin/main`, so the agent that made a
+  change is the one who resolves its conflicts. If `package-lock.json` or `Cargo.lock` conflicts, take main's
+  version and reinstall rather than merging by hand.
+- **Merge by auto-merge.** See "How work reaches a release". Never merge the release pull request.
+
+### Tidying up
+
+`npm run tidy` (add `--dry-run` to preview) brings your clone back in line with GitHub. It fetches and prunes,
+deletes local and remote branches that are finished, removes their worktrees, and fast-forwards `main`. GitHub
+already deletes a branch when its pull request merges; tidy catches the leftovers on your machine.
+
+It deletes a branch only when its work is provably on `main`: its pull request was merged at exactly that commit, or
+its remote copy is gone and its files equal `main`. It keeps, and tells you about, anything with commits not on
+`main`, any worktree with uncommitted changes, any branch with no commits yet, and the release bot's branch.
+Every deletion prints the commit it removed and the one-line command that brings it back.
+Run it from your main checkout; if that checkout is sitting on a finished branch, tidy switches it back to `main`
+for you. When an agent finishes and its pull request has merged, it runs `npm run tidy` to remove its own workspace.
+
+**Copying or moving the repo.** Run `npm run tidy` first so no workspaces are left, then copy the whole folder.
+If you copy or move a folder that still has workspaces in it, run `git worktree repair` afterwards: each
+workspace stores the absolute path of the main repo. Each workspace also has its own `node_modules` and
+`src-tauri/target`, which are large; tidy is what frees that space.
 
 ## Toolchain and dependencies
 
