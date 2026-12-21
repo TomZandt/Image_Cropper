@@ -25,3 +25,20 @@
 **Output format** — JPEG or PNG for an exported file; by default the same as the source image.
 
 **Image jobs** — the backend commands that decode, scan or write files. They run on a worker thread, never the main thread, so the window stays responsive.
+
+## How we work
+
+**Agent workspace** — the folder an agent works in: a git worktree under `.claude/worktrees/<name>`, on its own branch, started from fresh `main`. It always lives inside the repo folder, never elsewhere on the machine. Not "checkout", not "clone".
+
+**In-flight branch** — a branch whose work is not on `main` yet. Tidy never deletes it, however old it is.
+
+**Finished branch** — a branch whose work is provably on `main`: its pull request was merged at exactly that commit, or its remote copy is gone and its files equal `main`. Only a finished branch may be cleaned up.
+
+**Tidy** (`npm run tidy`) — bringing the clone back in line with GitHub: fetch and prune, delete Finished branches (local and remote) with their agent workspaces, and fast-forward `main`. It never deletes an In-flight branch, an agent workspace with uncommitted changes or git-ignored notes, or a brand-new branch with no commits yet. Not "prune", not "garbage collect".
+
+**Self-contained repo** — everything an agent makes (workspaces, scratch, screenshots, build output) lives inside the repo folder, so copying or moving that one folder takes it all with it. See "Several agents at once" in `CONTRIBUTING.md`.
+
+**Auto-merge** — an agent queues its pull request with `gh pr merge --auto --squash`, and GitHub merges it once the required checks pass. Never used on the Release PR.
+
+**Release PR** — the open "chore: release X.Y.Z" pull request that release-please keeps up to date. Merging it is the release: it tags the version, publishes it and builds the installers. Only the owner merges it.
+

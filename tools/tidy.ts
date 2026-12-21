@@ -4,6 +4,7 @@
 // reported. Run: npm run tidy   (add --dry-run to only report)
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
+import { dirname, resolve, relative, isAbsolute } from "node:path";
 
 const run = promisify(execFile);
 const dry = process.argv.includes("--dry-run");
@@ -27,6 +28,18 @@ async function ok(cmd: string, args: string[]): Promise<boolean> {
 
 const git = (...args: string[]) => out("git", args);
 
+// Rebuildable folders that may be thrown away with a worktree. Any other git-ignored file might be
+// an agent's notes or output, so a worktree holding one is kept.
+const DISPOSABLE = ["node_modules/", "src-tauri/target/", "dist/"];
+
+// Why a worktree cannot be removed yet, or null when it holds nothing worth keeping.
+async function worktreeHolds(wt: string): Promise<string | null> {
+  const lines = (await out("git", ["-C", wt, "status", "--porcelain", "--ignored"])).split("\n").filter(Boolean);
+  if (lines.some((l) => !l.startsWith("!! "))) return "uncommitted changes";
+  const keep = lines.map((l) => l.slice(3)).filter((f) => !DISPOSABLE.some((d) => f === d || f.startsWith(d)));
+  return keep.length ? `ignored files (${keep.slice(0, 3).join(", ")})` : null;
+}
+
 // Why it is safe to delete `branch`, or null when it is not. A merged pull request at exactly this
 // commit is always enough. "Same files as main" or "merged into main" also count, but only for a
 // branch whose remote copy is already gone (`wasPublished`), so a brand-new branch with no commits
@@ -45,6 +58,17 @@ async function onMain(branch: string, tip: string, wasPublished: boolean): Promi
   return null;
 }
 
+// branch -> worktree path, for every worktree with a branch checked out.
+async function listWorktrees(): Promise<Map<string, string>> {
+  const map = new Map<string, string>();
+  let path = "";
+  for (const line of (await git("worktree", "list", "--porcelain")).split("\n")) {
+    if (line.startsWith("worktree ")) path = line.slice(9);
+    if (line.startsWith("branch refs/heads/")) map.set(line.slice(18), path);
+  }
+  return map;
+}
+
 async function main() {
   const kept: string[] = [];
   const done: string[] = [];
@@ -54,13 +78,17 @@ async function main() {
   await git("fetch", "--prune", "origin");
 
   // Which branches are checked out in some worktree (those cannot be deleted from here).
-  const worktrees = new Map<string, string>(); // branch -> path
-  let path = "";
-  for (const line of (await git("worktree", "list", "--porcelain")).split("\n")) {
-    if (line.startsWith("worktree ")) path = line.slice(9);
-    if (line.startsWith("branch refs/heads/")) worktrees.set(line.slice(18), path);
-  }
+  const worktrees = await listWorktrees();
   const here = await git("rev-parse", "--show-toplevel");
+
+  // Everything an agent makes must live inside the repo folder, so copying or moving that one
+  // folder takes it all. Report any worktree that lives elsewhere. Drop records of folders that are gone.
+  const root = dirname(resolve(await git("rev-parse", "--path-format=absolute", "--git-common-dir")));
+  if (!dry) await git("worktree", "prune");
+  for (const wt of new Set(worktrees.values())) {
+    const rel = relative(root, resolve(wt));
+    if (rel.startsWith("..") || isAbsolute(rel)) kept.push(`worktree ${wt} is outside the repo folder; finish it, then \`git worktree remove\` it`);
+  }
 
   // Local branches.
   const locals = (await git("for-each-ref", "--format=%(refname:short)\t%(objectname)\t%(upstream:track)", "refs/heads")).split("\n").filter(Boolean);
@@ -75,20 +103,25 @@ async function main() {
     }
     const wt = worktrees.get(name);
     if (wt) {
-      const clean = (await out("git", ["-C", wt, "status", "--porcelain"])) === "";
-      if (!clean) {
-        kept.push(`${name}: KEPT, its worktree ${wt} has uncommitted changes`);
+      const holds = await worktreeHolds(wt);
+      if (holds) {
+        kept.push(`${name}: KEPT, its worktree ${wt} has ${holds}`);
         continue;
       }
-      if (wt === here) {
+      if (resolve(wt) === root) {
+        // The main checkout can never be removed. Put it back on main, then the branch can go.
+        if (!dry) await out("git", ["-C", wt, "switch", "main"]);
+        done.push(`switched the main checkout back to main`);
+      } else if (resolve(wt) === resolve(here)) {
         kept.push(`${name}: KEPT, you are inside it; run tidy from the main checkout`);
         continue;
+      } else {
+        if (!dry) await git("worktree", "remove", wt);
+        done.push(`removed worktree ${wt}`);
       }
-      if (!dry) await git("worktree", "remove", wt);
-      done.push(`removed worktree ${wt}`);
     }
     if (!dry) await git("branch", "-D", name);
-    done.push(`deleted local ${name} (${proof})`);
+    done.push(`deleted local ${name} (${proof}). Restore: git branch ${name} ${tip}`);
   }
 
   // Remote branches.
@@ -103,11 +136,11 @@ async function main() {
       continue;
     }
     if (!dry) await git("push", "origin", "--delete", name);
-    done.push(`deleted remote ${name} (${proof})`);
+    done.push(`deleted remote ${name} (${proof}). Restore: git push origin ${tip}:refs/heads/${name}`);
   }
 
   // Bring main level with GitHub, only ever by fast-forward.
-  const mainWt = worktrees.get("main");
+  const mainWt = (await listWorktrees()).get("main");
   if (mainWt) {
     const clean = (await out("git", ["-C", mainWt, "status", "--porcelain"])) === "";
     if (!clean) kept.push("main: not updated, it has uncommitted changes");

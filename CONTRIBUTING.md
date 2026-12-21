@@ -91,6 +91,11 @@ Run as many agents as you like. These rules keep them out of each other's way an
   `git worktree add .claude/worktrees/<name> -b <type>/<name> origin/main`. Git refuses to check out the same
   branch in two worktrees, so two agents cannot edit the same files by accident. Put the issue number in the
   branch name (`spec-45-...`) so names never clash.
+- **Work is never lost.** Every piece of work ends in exactly one of two states: an In-flight branch that stays
+  until its pull request merges, or a merged pull request followed by cleanup. Nothing in between: an agent
+  commits everything before it stops, and tidy refuses to remove anything that holds work.
+- **Stay inside the repo folder.** Agent workspaces go in `.claude/worktrees/`, scratch in `.scratch/`; both are
+  git-ignored. Never create worktrees, clones or scratch files elsewhere on the machine (not `~`, not `/tmp`).
 - **Stay in your lane.** Never commit to `main`, never edit another agent's worktree, and never push to or
   force-push a branch you did not create.
 - **Commit as you go.** Committed work survives a crash; uncommitted work does not. A branch is pushed when its
@@ -109,7 +114,14 @@ already deletes a branch when its pull request merges; tidy catches the leftover
 It deletes a branch only when its work is provably on `main`: its pull request was merged at exactly that commit, or
 its remote copy is gone and its files equal `main`. It keeps, and tells you about, anything with commits not on
 `main`, any worktree with uncommitted changes, any branch with no commits yet, and the release bot's branch.
-Run it from your main checkout, then `git switch main` to test.
+Every deletion prints the commit it removed and the one-line command that brings it back.
+Run it from your main checkout; if that checkout is sitting on a finished branch, tidy switches it back to `main`
+for you. When an agent finishes and its pull request has merged, it runs `npm run tidy` to remove its own workspace.
+
+**Copying or moving the repo.** Run `npm run tidy` first so no workspaces are left, then copy the whole folder.
+If you copy or move a folder that still has workspaces in it, run `git worktree repair` afterwards: each
+workspace stores the absolute path of the main repo. Each workspace also has its own `node_modules` and
+`src-tauri/target`, which are large; tidy is what frees that space.
 
 ## Toolchain and dependencies
 
