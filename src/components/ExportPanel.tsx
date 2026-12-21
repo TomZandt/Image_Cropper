@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { downloadDir } from '@tauri-apps/api/path';
+import { hasNoCropYet } from '../lib/crop';
 import { useImageStore } from '../stores/imageStore';
 import { Button } from './ui/button';
 import {
@@ -85,7 +86,7 @@ const ExportPanel: React.FC<Props> = ({ scope, onCancel, onExport }) => {
 
   const replaced = plan.filter((f) => f.exists).length;
   // Images never opened have no crop yet, so they export as the whole picture.
-  const uncropped = scope === 'all' ? targets.filter((i) => i.data.versions.every((v) => v.crop.width === 0 || v.crop.height === 0)).length : 0;
+  const uncropped = scope === 'all' ? targets.filter((i) => hasNoCropYet(i.data.versions)).length : 0;
   const versionCount = targets.reduce((n, i) => n + i.data.versions.length, 0);
   const title = scope === 'image' ? `Export ${targets[0]?.name ?? ''}` : `Export all ${targets.length} images`;
 

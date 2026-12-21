@@ -84,6 +84,16 @@ export function fullCrop(source: Size): Crop {
  * fitted view space used by viewToSource. It only changes how the image is
  * shown; the stored crop (source pixels) is never affected.
  */
+/**
+ * The one rule for an Image with no Crop version yet: it was never opened, so
+ * none of its Crop versions has a crop (a crop with no width or no height is
+ * the "not set" value). An image opened but left at the whole picture does
+ * have a crop, so it is not counted here. See GLOSSARY.md.
+ */
+export function hasNoCropYet(versions: { crop: Crop }[]): boolean {
+  return versions.every((v) => v.crop.width === 0 || v.crop.height === 0);
+}
+
 export interface ViewTransform {
   zoom: number;
   x: number;

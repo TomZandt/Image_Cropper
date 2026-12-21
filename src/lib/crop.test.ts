@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { viewToSource, sourceToView, clampToBounds, applyAspect, aspectRatio, ASPECT_PRESETS, fitToContainer, fullCrop, centeredView, zoomAt, MIN_ZOOM, MAX_ZOOM } from "./crop.ts";
+import { viewToSource, sourceToView, clampToBounds, applyAspect, aspectRatio, ASPECT_PRESETS, fitToContainer, fullCrop, hasNoCropYet, centeredView, zoomAt, MIN_ZOOM, MAX_ZOOM } from "./crop.ts";
 
 const sizes = [
   { view: { width: 200, height: 133 }, source: { width: 6000, height: 4000 } },
@@ -111,4 +111,29 @@ test("each aspect preset has its ratio and Freeform has none", () => {
   assert.equal(aspectRatio("9:16"), 9 / 16);
   assert.equal(aspectRatio("Freeform"), null);
   assert.equal(aspectRatio("nonsense"), null);
+});
+
+const emptyCrop = { x: 0, y: 0, width: 0, height: 0 };
+const version = (crop: typeof emptyCrop) => ({ crop });
+
+test("an image never opened has no crop yet", () => {
+  assert.equal(hasNoCropYet([version(emptyCrop)]), true);
+});
+
+test("an image with several versions, none opened, has no crop yet", () => {
+  assert.equal(hasNoCropYet([version(emptyCrop), version(emptyCrop), version(emptyCrop)]), true);
+});
+
+test("an image with a crop in any one version has a crop", () => {
+  const cropped = { x: 10, y: 10, width: 100, height: 50 };
+  assert.equal(hasNoCropYet([version(emptyCrop), version(cropped)]), false);
+});
+
+test("an image opened but left at the whole picture is not 'no crop yet'", () => {
+  assert.equal(hasNoCropYet([version(fullCrop({ width: 6000, height: 4000 }))]), false);
+});
+
+test("a crop with zero width or zero height counts as no crop", () => {
+  assert.equal(hasNoCropYet([version({ x: 5, y: 5, width: 0, height: 40 })]), true);
+  assert.equal(hasNoCropYet([version({ x: 5, y: 5, width: 40, height: 0 })]), true);
 });
