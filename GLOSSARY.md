@@ -40,5 +40,7 @@
 
 **Auto-merge** — an agent queues its pull request with `gh pr merge --auto --squash`, and GitHub merges it once the required checks pass. Never used on the Release PR.
 
-**Release PR** — the open "chore(main): release X.Y.Z" pull request that release-please keeps up to date. Merging it is the release: it tags the version, publishes it and builds the installers. Only the owner merges it.
+**Release PR** — the open "chore(main): release X.Y.Z" pull request that release-please keeps up to date. Merging it starts the release: it tags the version and creates a **draft** release, then the workflow tests and builds everything. Only the owner merges it.
+
+**Release approval** — the final click that publishes a release. After every test and installer build has passed, the workflow waits on the `release` environment; the owner approves it in GitHub Actions (Review deployments). Until then the release is a draft that users cannot see. Agents never approve it.
 

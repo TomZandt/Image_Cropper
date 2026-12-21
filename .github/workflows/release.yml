@@ -1,8 +1,10 @@
 name: Release
 
 # Conventional Commits on main drive an automatic "release PR" (version bump +
-# CHANGELOG). Merging that PR tags vX.Y.Z, creates the GitHub release, and the
-# build job attaches installers for Linux, macOS and Windows.
+# CHANGELOG). Merging that PR tags vX.Y.Z and creates a DRAFT GitHub release. The build job checks
+# the tagged code and attaches installers for Linux, macOS and Windows. Only when every build has
+# passed does the publish job ask the owner to approve (environment "release"), then publish.
+# A failed build therefore never reaches users.
 
 on:
   push:
@@ -30,6 +32,9 @@ jobs:
       - id: rp
         uses: googleapis/release-please-action@v5
         with:
+          # A token other than the built-in one makes CI run on the release PR (checks never start for
+          # PRs and pushes made with the built-in token). Falls back so the workflow works without it.
+          token: ${{ secrets.RELEASE_PLEASE_TOKEN || secrets.GITHUB_TOKEN }}
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
 
@@ -46,6 +51,8 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: ${{ fromJSON(needs.release-please.outputs.pr).headBranchName }}
+          # Pushing with the same token keeps CI running on the release PR's new head commit.
+          token: ${{ secrets.RELEASE_PLEASE_TOKEN || secrets.GITHUB_TOKEN }}
       - uses: dtolnay/rust-toolchain@stable
       - name: Update the lockfile version
         run: |
@@ -93,6 +100,7 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@stable
         with:
+          components: clippy
           targets: ${{ runner.os == 'macOS' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
 
       - uses: swatinem/rust-cache@v2
@@ -100,6 +108,20 @@ jobs:
           workspaces: src-tauri
 
       - run: npm ci
+
+      # Two pull requests can each pass alone and break main together, and the release PR itself
+      # changes only version files. So the tagged code gets the full Linux check once, here,
+      # before anything is published. About a minute on one job.
+      - name: Typecheck and frontend tests (tagged code)
+        if: matrix.label == 'linux'
+        run: |
+          npm run build
+          npm test
+
+      - name: Clippy (tagged code)
+        if: matrix.label == 'linux'
+        working-directory: src-tauri
+        run: cargo clippy --locked -- -D warnings
 
       # Pull request checks (typecheck, frontend tests, clippy, docs) already ran on Linux and
       # do not depend on the OS. Only the Rust tests and the installer build do, so only those
@@ -117,3 +139,17 @@ jobs:
           releaseId: ${{ needs.release-please.outputs.release_id }}
           tagName: ${{ needs.release-please.outputs.tag_name }}
           args: ${{ matrix.args }}
+
+  # The release button. Runs only after every installer built and every test passed, and waits for
+  # the owner to approve in GitHub (Actions > this run > Review deployments). Approving publishes the
+  # draft release. Agents never approve it.
+  publish:
+    needs: [release-please, build]
+    runs-on: ubuntu-latest
+    environment: release
+    steps:
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.release-please.outputs.tag_name }}
+        run: gh release edit "$TAG" --repo "${{ github.repository }}" --draft=false --latest

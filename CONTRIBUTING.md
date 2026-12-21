@@ -55,9 +55,11 @@ title.
    installers for all three systems without a local setup, run **Actions > Test build > Run workflow** and pick a
    branch, tag or commit. The files are attached to that run for 14 days and are unsigned.
 4. **Release when ready.** After each merge, release-please keeps one open pull request titled "chore(main): release X.Y.Z",
-   with the next version worked out from the Conventional Commits since the last tag, and the changelog. That pull
-   request is the release button: merging it tags `vX.Y.Z`, publishes the GitHub release and attaches the Linux,
-   macOS and Windows installers (`.github/workflows/release.yml`), after running the Rust tests on all three first. Leave it open until you want to ship.
+   with the next version worked out from the Conventional Commits since the last tag, and the changelog. Leave it
+   open until you want to ship. Merging it tags `vX.Y.Z` and creates a **draft** release. The workflow
+   (`.github/workflows/release.yml`) then tests the tagged code, builds the Linux, macOS and Windows installers,
+   and stops at the first failure. When everything has passed it asks you to approve: open the run in GitHub
+   Actions and choose **Review deployments > release > Approve**. That publishes the release. Agents never approve it.
 
 ## Versions: Semantic Versioning
 

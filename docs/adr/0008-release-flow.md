@@ -11,9 +11,12 @@ release-please keeps one open release pull request, with the next version worked
 It gives a deliberate release gate without manual tagging or changelog writing. The repo setting "Allow GitHub Actions to create and approve pull requests" must stay on for release-please to open its pull request.
 
 ## Branch protection
-`main` requires three CI checks (lint, docs, ubuntu-latest). macOS and Windows are tested by the release workflow instead, so a slow or stuck macOS runner does not block merging to pass before a pull request merges, and blocks force pushes and deletion. No approvals are required, and repository admins can override. Released versions were found to need this when a pull request was merged while its checks were failing.
+`main` requires three CI checks (lint, docs, ubuntu-latest) to pass before a pull request merges, and blocks force pushes and deletion. No approvals are required. macOS and Windows are tested by the release workflow instead, so a slow or stuck macOS runner does not block merging. Released versions were found to need this when a pull request was merged while its checks were failing.
 
-The release pull request is opened by GitHub Actions, and pull requests opened that way do not start CI, so its checks never run. An admin merges it with `gh pr merge --admin` or the "merge without waiting" option on GitHub.
+## The release gate
+Merging the release pull request tags the version and creates a **draft** release; nothing is public yet. The workflow then tests the tagged code (typecheck, frontend tests, clippy, and the Rust tests on all three systems) and builds every installer, stopping at the first failure. Only when all of that passes does the `publish` job run, and it waits for the owner's approval through the `release` environment in GitHub (Actions, the run, Review deployments). Approving publishes the draft. A failed build or test leaves only an unpublished draft that users never see.
+
+The release pull request is opened with the `RELEASE_PLEASE_TOKEN` secret (a fine-grained personal access token) instead of the built-in token, because pull requests and pushes made with the built-in token never start CI. With it, the three required checks run on the release pull request like any other, so it merges normally and nobody needs admin override. The token expires; renew it before then (run `tools/release-token-wizard.sh`, it walks through it) or the release pull request goes back to having no checks.
 
 ## Not done
 Installers are unsigned (see `docs/INSTALL.md`).
