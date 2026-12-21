@@ -83,6 +83,34 @@ The app ships on Linux, macOS and Windows, but pull request CI runs on Linux onl
   `fn` runs on the main thread and freezes or deadlocks the window.
 - Commit `Cargo.lock` and `package-lock.json`; CI uses `npm ci` and `--locked`.
 
+## Several agents at once
+
+Run as many agents as you like. These rules keep them out of each other's way and keep work from being lost.
+
+- **One agent, one worktree, one branch.** Each agent starts from fresh `main` in its own folder:
+  `git worktree add .claude/worktrees/<name> -b <type>/<name> origin/main`. Git refuses to check out the same
+  branch in two worktrees, so two agents cannot edit the same files by accident. Put the issue number in the
+  branch name (`spec-45-...`) so names never clash.
+- **Stay in your lane.** Never commit to `main`, never edit another agent's worktree, and never push to or
+  force-push a branch you did not create.
+- **Commit as you go.** Committed work survives a crash; uncommitted work does not. A branch is pushed when its
+  pull request opens, and from then on GitHub holds a copy.
+- **Rebase before the pull request.** `git fetch origin && git rebase origin/main`, so the agent that made a
+  change is the one who resolves its conflicts. If `package-lock.json` or `Cargo.lock` conflicts, take main's
+  version and reinstall rather than merging by hand.
+- **Merge by auto-merge.** See "How work reaches a release". Never merge the release pull request.
+
+### Tidying up
+
+`npm run tidy` (add `--dry-run` to preview) brings your clone back in line with GitHub. It fetches and prunes,
+deletes local and remote branches that are finished, removes their worktrees, and fast-forwards `main`. GitHub
+already deletes a branch when its pull request merges; tidy catches the leftovers on your machine.
+
+It deletes a branch only when its work is provably on `main`: its pull request was merged at exactly that commit, or
+its remote copy is gone and its files equal `main`. It keeps, and tells you about, anything with commits not on
+`main`, any worktree with uncommitted changes, any branch with no commits yet, and the release bot's branch.
+Run it from your main checkout, then `git switch main` to test.
+
 ## Toolchain and dependencies
 
 - Everything builds locally in the repo (`node_modules/`, `src-tauri/target/`); no global installs
