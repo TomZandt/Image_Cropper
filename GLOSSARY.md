@@ -6,7 +6,7 @@
 
 **Crop version** — one named crop of an image (aspect ratio, crop rectangle, export settings). An image has one or more. Not "preset", not "variant".
 
-**Version preset** — a ready-made starting point for a Crop version (Instagram 1:1, YouTube 16:9). It produces an ordinary Crop version.
+**Version preset** — a ready-made starting point for a Crop version, named by use (Square, Portrait, Story, Widescreen, Photo, Link card), never by brand. It sets aspect, long edge and quality and produces an ordinary Crop version. See [ADR 0006](docs/adr/0006-guides-and-presets.md).
 
 **Crop** — a rectangle in **source pixels** (the original file's pixel grid). Anything drawn on screen is in **view space** and must be converted before it is stored or exported.
 
