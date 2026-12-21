@@ -41,6 +41,29 @@ async fn reveal_folder(path: String) -> Result<(), String> {
         .map_err(|e| format!("Could not open the folder: {e}"))
 }
 
+/// Where the "Buy me a coffee" link goes. Fixed here so the app can never be told to open some other address.
+const SUPPORT_URL: &str = "https://www.buymeacoffee.com/tomzandtvalentine";
+
+/// Open the support page in the default browser.
+#[tauri::command]
+async fn open_support_page() -> Result<(), String> {
+    #[cfg(target_os = "windows")]
+    let mut command = {
+        let mut c = std::process::Command::new("cmd");
+        c.args(["/C", "start", ""]);
+        c
+    };
+    #[cfg(target_os = "macos")]
+    let mut command = std::process::Command::new("open");
+    #[cfg(all(not(target_os = "windows"), not(target_os = "macos")))]
+    let mut command = std::process::Command::new("xdg-open");
+    command
+        .arg(SUPPORT_URL)
+        .spawn()
+        .map(|_| ())
+        .map_err(|e| format!("Could not open the browser: {e}"))
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -48,6 +71,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             select_folder,
             reveal_folder,
+            open_support_page,
             image_jobs::get_thumbnail,
             image_jobs::load_folder,
             image_jobs::is_folder,

@@ -147,6 +147,14 @@ const Toolbar: React.FC = () => {
             <span className="text-danger">Could not save</span>
           ) : null}
         </div>
+        <button
+          type="button"
+          className="text-xs text-smoke hover:text-lime"
+          title="Image Cropper is free. If it saves you time, a small tip is always appreciated."
+          onClick={() => invoke('open_support_page').catch((e) => console.error(e))}
+        >
+          Enjoying this? Buy me a coffee
+        </button>
         <div className="flex items-center gap-1.5">
           <Button
             variant="outline"
