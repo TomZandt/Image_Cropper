@@ -55,8 +55,12 @@ jobs:
     name: build (${{ matrix.label }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
+    # Cancel only a re-run of the same version, never a release because of an unrelated merge.
+    concurrency:
+      group: release-build-${{ needs.release-please.outputs.tag_name }}-${{ matrix.label }}
+      cancel-in-progress: true
     strategy:
-      fail-fast: false
+      fail-fast: true
       matrix:
         include:
           - { label: linux, os: ubuntu-latest, args: "--bundles deb,rpm,appimage" }
@@ -89,11 +93,9 @@ jobs:
 
       - run: npm ci
 
-      # The pull request checks run on Linux only, so this is where macOS and Windows
-      # are tested. A failure stops the release before any installer is attached.
-      - name: Frontend tests
-        run: npm test
-
+      # Pull request checks (typecheck, frontend tests, clippy, docs) already ran on Linux and
+      # do not depend on the OS. Only the Rust tests and the installer build do, so only those
+      # run here. With fail-fast, the first failure cancels the other builds.
       - name: Rust tests
         working-directory: src-tauri
         run: cargo test --locked

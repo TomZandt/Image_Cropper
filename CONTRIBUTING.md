@@ -55,7 +55,7 @@ title.
 4. **Release when ready.** After each merge, release-please keeps one open pull request titled "chore: release X.Y.Z",
    with the next version worked out from the Conventional Commits since the last tag, and the changelog. That pull
    request is the release button: merging it tags `vX.Y.Z`, publishes the GitHub release and attaches the Linux,
-   macOS and Windows installers (`.github/workflows/release.yml`), after running the tests on all three first. Leave it open until you want to ship.
+   macOS and Windows installers (`.github/workflows/release.yml`), after running the Rust tests on all three first. Leave it open until you want to ship.
 
 ## Versions: Semantic Versioning
 
