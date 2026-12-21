@@ -23,6 +23,9 @@ interface ImageStore {
   /** The long job running now, so a drop or a shortcut cannot start another mid-way. */
   busy: 'open' | 'export' | null;
   setBusy: (busy: 'open' | 'export' | null) => void;
+  /** How many images an export of many has finished, or null when none is running. */
+  exportProgress: { done: number; total: number } | null;
+  setExportProgress: (progress: { done: number; total: number } | null) => void;
   /** Whether the latest edits have reached the disk. */
   saveState: 'idle' | 'pending' | 'saved' | 'error';
   setSaveState: (state: 'idle' | 'pending' | 'saved' | 'error') => void;
@@ -73,6 +76,11 @@ export const useImageStore = create<ImageStore>()(
     setBusy: (busy) =>
       set((state) => {
         state.busy = busy;
+      }),
+    exportProgress: null,
+    setExportProgress: (progress) =>
+      set((state) => {
+        state.exportProgress = progress;
       }),
     saveState: 'idle',
     setSaveState: (saveState) =>

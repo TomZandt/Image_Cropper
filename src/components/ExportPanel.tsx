@@ -84,6 +84,8 @@ const ExportPanel: React.FC<Props> = ({ scope, onCancel, onExport }) => {
   };
 
   const replaced = plan.filter((f) => f.exists).length;
+  // Images never opened have no crop yet, so they export as the whole picture.
+  const uncropped = scope === 'all' ? targets.filter((i) => i.data.versions.every((v) => v.crop.width === 0 || v.crop.height === 0)).length : 0;
   const versionCount = targets.reduce((n, i) => n + i.data.versions.length, 0);
   const title = scope === 'image' ? `Export ${targets[0]?.name ?? ''}` : `Export all ${targets.length} images`;
 
@@ -135,6 +137,11 @@ const ExportPanel: React.FC<Props> = ({ scope, onCancel, onExport }) => {
             </ul>
             {plan.length > SHOWN && <p className="mt-1 text-smoke">and {plan.length - SHOWN} more</p>}
           </div>
+        )}
+        {uncropped > 0 && (
+          <p className="mt-2 text-xs text-smoke" role="status">
+            {uncropped} {uncropped === 1 ? 'image has' : 'images have'} not been opened yet, so {uncropped === 1 ? 'it' : 'they'} will be exported whole.
+          </p>
         )}
         {replaced > 0 && (
           <p className="mt-2 text-xs text-danger" role="status">

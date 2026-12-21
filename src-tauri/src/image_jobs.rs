@@ -132,7 +132,7 @@ mod tests {
 
     #[test]
     fn listing_and_thumbnails_complete_while_an_export_is_running() {
-        use crate::commands::{export_all, ImageExport};
+        use crate::commands::{export_all_reporting, ImageExport};
         use crate::sidecar::{Aspect, Crop, CropVersion, ExportSettings};
 
         let dir = tempfile::tempdir().unwrap();
@@ -166,13 +166,14 @@ mod tests {
             .collect();
 
         tauri::async_runtime::block_on(async move {
-            let export = spawn_started(export_all(
+            let export = spawn_started(export_all_reporting(
                 vec![ImageExport {
                     path: big,
                     versions,
                 }],
                 out,
                 None,
+                |_, _| {},
             ));
             let listed = load_folder(folder).await.unwrap();
             assert_eq!(listed.images.len(), 2);
