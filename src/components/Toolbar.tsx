@@ -151,12 +151,25 @@ const Toolbar: React.FC = () => {
         <section aria-label="Export results" className="shrink-0 border-b border-line bg-panel px-4 py-2 text-xs">
           <div className="mb-1 flex items-center justify-between text-smoke">
             <span>
-              {exportResults.filter((r) => r.ok).length} of {exportResults.length} saved
+              {exportResults.every((r) => r.ok)
+                ? `Saved ${exportResults.length} file${exportResults.length === 1 ? '' : 's'}`
+                : `${exportResults.filter((r) => r.ok).length} of ${exportResults.length} saved`}
               {exportFolder && <span> to {exportFolder}</span>}
             </span>
-            <button type="button" className="text-smoke hover:text-white" onClick={() => setExportResults([])}>
-              Dismiss
-            </button>
+            <span className="flex items-center gap-3">
+              {exportFolder && exportResults.some((r) => r.ok) && (
+                <button
+                  type="button"
+                  className="text-paper hover:text-lime"
+                  onClick={() => invoke('reveal_folder', { path: exportFolder }).catch((e) => console.error(e))}
+                >
+                  Open folder
+                </button>
+              )}
+              <button type="button" className="text-smoke hover:text-white" onClick={() => setExportResults([])}>
+                Dismiss
+              </button>
+            </span>
           </div>
           <ul className="max-h-24 space-y-0.5 overflow-y-auto">
             {exportResults.map((r, i) => (

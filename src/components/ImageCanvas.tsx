@@ -19,7 +19,7 @@ import { useRecentStore } from '../stores/recentStore';
 import { folderLabel } from '../lib/recent';
 
 const MIN_SIZE = 5; // view pixels
-const zoomButton = 'h-7 w-7 text-paper/80 transition-colors hover:bg-[#2c2c2c] hover:text-white disabled:pointer-events-none disabled:opacity-30';
+const zoomButton = 'h-8 w-8 text-paper/80 transition-colors hover:bg-[#2c2c2c] hover:text-white disabled:pointer-events-none disabled:opacity-30';
 
 const ImageCanvas: React.FC = () => {
   const { images, currentImageIndex, setActiveCrop, history, undo, redo } = useImageStore();
@@ -255,16 +255,16 @@ const ImageCanvas: React.FC = () => {
                 {Math.round(activeVersion.crop.width)} x {Math.round(activeVersion.crop.height)} px
               </p>
             <div className="pointer-events-auto flex items-center border border-line-strong bg-stage/85" role="group" aria-label="Edit">
-              <Button variant="ghost" size="sm" className="h-7 rounded-none" onClick={() => undo(imageFile.path)} disabled={!history[imageFile.path]?.past.length} title="Undo (Ctrl+Z)">
+              <Button variant="ghost" size="sm" className="h-8 rounded-none" onClick={() => undo(imageFile.path)} disabled={!history[imageFile.path]?.past.length} title="Undo (Ctrl+Z)">
                 Undo
               </Button>
-              <Button variant="ghost" size="sm" className="h-7 rounded-none" onClick={() => redo(imageFile.path)} disabled={!history[imageFile.path]?.future.length} title="Redo (Ctrl+Shift+Z)">
+              <Button variant="ghost" size="sm" className="h-8 rounded-none" onClick={() => redo(imageFile.path)} disabled={!history[imageFile.path]?.future.length} title="Redo (Ctrl+Shift+Z)">
                 Redo
               </Button>
               <Button
                 variant="ghost"
                 size="sm"
-                className="h-7 rounded-none"
+                className="h-8 rounded-none"
                 onClick={() => source && setActiveCrop(imageFile.path, fitCrop(aspect, source))}
                 title="Put the crop back to the largest one that fits"
               >

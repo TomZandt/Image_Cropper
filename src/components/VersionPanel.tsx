@@ -50,22 +50,9 @@ const VersionPanel: React.FC = () => {
     }
   };
 
-  // Deleting asks twice: the first click arms the button, the second deletes. It disarms on its own.
-  const [armedDeleteId, setArmedDeleteId] = useState<string | null>(null);
-  useEffect(() => {
-    if (!armedDeleteId) return;
-    const timer = setTimeout(() => setArmedDeleteId(null), 3000);
-    return () => clearTimeout(timer);
-  }, [armedDeleteId]);
-
+  // Delete is one click: Undo (Ctrl+Z) brings the version back.
   const handleDeleteVersion = (versionId: string) => {
-    if (!currentImage) return;
-    if (armedDeleteId !== versionId) {
-      setArmedDeleteId(versionId);
-      return;
-    }
-    setArmedDeleteId(null);
-    deleteCropVersion(currentImage.path, versionId);
+    if (currentImage) deleteCropVersion(currentImage.path, versionId);
   };
 
   const [nameText, setNameText] = useState('');
@@ -173,28 +160,21 @@ const VersionPanel: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => handleDeleteVersion(version.id)}
-                      onBlur={() => setArmedDeleteId((id) => (id === version.id ? null : id))}
-                      aria-label={armedDeleteId === version.id ? `Confirm delete ${version.name}` : `Delete ${version.name}`}
-                      className={`px-3 text-xs transition-opacity focus-visible:opacity-100 ${
-                        armedDeleteId === version.id
-                          ? 'text-danger opacity-100'
-                          : 'text-smoke opacity-0 hover:text-danger group-hover:opacity-100'
-                      }`}
+                      aria-label={`Delete ${version.name}`}
+                      title="Delete this version (Ctrl+Z brings it back)"
+                      className="px-3 text-xs text-smoke transition-colors hover:text-danger"
                     >
-                      {armedDeleteId === version.id ? 'Click to confirm' : 'Delete'}
+                      Delete
                     </button>
                   </li>
                 );
               })}
-              {versions.length === 0 && (
-                <li className="px-3 py-3 text-xs text-smoke">No versions yet. Add one below to start cropping.</li>
-              )}
             </ul>
 
             <div className="space-y-1.5 border-y border-line p-3">
               <select
                 aria-label="Add version"
-                className="h-8 w-full cursor-pointer border border-line-strong bg-panel px-2 text-[13px] text-paper outline-none transition-colors hover:border-smoke focus:border-lime"
+                className="h-9 w-full cursor-pointer border border-line-strong bg-panel px-2 text-[13px] text-paper outline-none transition-colors hover:border-smoke focus:border-lime"
                 value=""
                 onChange={(e) => {
                   const value = e.target.value;
@@ -206,7 +186,7 @@ const VersionPanel: React.FC = () => {
                 }}
               >
                 <option value="" disabled>
-                  Add version...
+                  + Add another size...
                 </option>
                 <option value="blank">Blank, full image</option>
                 {PRESETS.map((preset) => (
@@ -215,7 +195,7 @@ const VersionPanel: React.FC = () => {
                   </option>
                 ))}
               </select>
-              <p className="text-xs text-smoke">Each version exports as its own file.</p>
+              <p className="text-xs text-smoke">Each size exports as its own file. Delete can be undone with Ctrl+Z.</p>
             </div>
           </>
         ) : (

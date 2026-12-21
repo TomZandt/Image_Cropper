@@ -21,12 +21,33 @@ async fn select_folder(
     dialog.blocking_pick_folder().map(|fp| fp.to_string())
 }
 
+/// Show a folder in the system file manager.
+#[tauri::command]
+async fn reveal_folder(path: String) -> Result<(), String> {
+    let dir = path_codec::decode(&path)?;
+    if !dir.is_dir() {
+        return Err("That folder no longer exists".to_string());
+    }
+    #[cfg(target_os = "windows")]
+    let program = "explorer";
+    #[cfg(target_os = "macos")]
+    let program = "open";
+    #[cfg(all(not(target_os = "windows"), not(target_os = "macos")))]
+    let program = "xdg-open";
+    std::process::Command::new(program)
+        .arg(&dir)
+        .spawn()
+        .map(|_| ())
+        .map_err(|e| format!("Could not open the folder: {e}"))
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
             select_folder,
+            reveal_folder,
             image_jobs::get_thumbnail,
             image_jobs::load_folder,
             image_jobs::is_folder,

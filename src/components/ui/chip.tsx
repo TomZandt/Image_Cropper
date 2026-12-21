@@ -13,7 +13,7 @@ export const Chip = React.forwardRef<HTMLButtonElement, ChipProps>(({ on, classN
     type="button"
     aria-pressed={on}
     className={cn(
-      "h-6 px-2.5 text-xs border-b-2 transition-colors disabled:opacity-40 disabled:pointer-events-none",
+      "h-8 px-3 text-xs border-b-2 transition-colors disabled:opacity-40 disabled:pointer-events-none",
       on
         ? "bg-[#262626] text-lime border-lime"
         : "bg-raised text-paper/80 border-transparent hover:bg-[#2c2c2c] hover:text-white",
