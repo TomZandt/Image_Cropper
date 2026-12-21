@@ -40,6 +40,23 @@ function isExternalOrAnchor(link: string): boolean {
   return link === "" || link.startsWith("#") || /^[a-z][a-z0-9+.-]*:/i.test(link) || link.startsWith("//");
 }
 
+// Index entries are items that start with an ADR number: bullets ("- 0001 title",
+// "- [0001 title](...)") or the comma-separated "Index ...: 0001 title, 0002 title" line.
+// A number or filename mentioned anywhere else is not an entry.
+function indexedAdrNumbers(text: string): Set<string> {
+  const found = new Set<string>();
+  for (const line of text.split(/\r?\n/)) {
+    const bullet = /^\s*[-*]\s+(.*)$/.exec(line);
+    const list = /^\s*Index\b.*?:\s+(\d{4}\b.*)$/i.exec(line);
+    const items = bullet ? [bullet[1]] : list ? list[1].split(/[,;]/) : [];
+    for (const item of items) {
+      const m = /^\[?(\d{4})(?!\d)/.exec(item.trim());
+      if (m) found.add(m[1]);
+    }
+  }
+  return found;
+}
+
 export function checkDocs(root: string): string[] {
   const problems: string[] = [];
   const rootAbs = resolve(root);
@@ -63,11 +80,10 @@ export function checkDocs(root: string): string[] {
   const adrDir = join(rootAbs, "docs", "adr");
   const indexPath = join(adrDir, "README.md");
   if (existsSync(indexPath)) {
-    const index = readFileSync(indexPath, "utf8");
+    const indexed = indexedAdrNumbers(readFileSync(indexPath, "utf8"));
     const adrs = readdirSync(adrDir).filter((n) => /^\d{4}-.+\.md$/.test(n)).sort();
     for (const name of adrs) {
-      const num = name.slice(0, 4);
-      if (!index.includes(name) && !new RegExp(`(?<!\\d)${num}(?!\\d)`).test(index)) {
+      if (!indexed.has(name.slice(0, 4))) {
         problems.push(`${["docs", "adr", "README.md"].join(sep)}: ADR "${name}" is missing from the index`);
       }
     }
@@ -86,10 +102,15 @@ function checkNodeVersion(root: string): string[] {
   const problems: string[] = [];
   const pkgText = readIfExists(join(root, "package.json"));
   const readme = readIfExists(join(root, "README.md"));
-  if (pkgText && readme) {
-    const min = /^\s*>=\s*(\d+(?:\.\d+)*)/.exec(JSON.parse(pkgText).engines?.node ?? "")?.[1];
+  const enginesNode: unknown = pkgText ? JSON.parse(pkgText).engines?.node : undefined;
+  if (readme && typeof enginesNode === "string") {
+    const min = /^\s*>=\s*(\d+(?:\.\d+)*)/.exec(enginesNode)?.[1];
     const said = /(\d+(?:\.\d+)*) is the minimum/.exec(readme)?.[1];
-    if (min && said && min !== said) {
+    if (!min) {
+      problems.push(`package.json: engines.node "${enginesNode}" is not in the form ">=N.NN", so the README minimum cannot be checked`);
+    } else if (!said) {
+      problems.push(`README.md: no "N.NN is the minimum" Node version found to compare with package.json engines (${min})`);
+    } else if (min !== said) {
       problems.push(`README.md: says Node ${said} is the minimum, but package.json engines requires ${min}`);
     }
   }
@@ -109,7 +130,9 @@ function checkNodeVersion(root: string): string[] {
   return problems;
 }
 
-// Every `npm run <script>` written in a document must exist in package.json.
+// Every `npm run <script>` written as inline code or in a fenced block must exist in
+// package.json. Prose is not checked. Put `docs-check-ignore` (e.g. in an HTML comment)
+// on the same line or the line before to skip an example.
 function checkNpmScripts(root: string): string[] {
   const pkgText = readIfExists(join(root, "package.json"));
   if (!pkgText) return [];
@@ -118,12 +141,27 @@ function checkNpmScripts(root: string): string[] {
   for (const file of markdownFiles(root)) {
     const shown = relative(root, file);
     const seen = new Set<string>();
-    for (const m of readFileSync(file, "utf8").matchAll(/npm run ([\w:.-]+)/g)) {
-      if (!scripts.has(m[1]) && !seen.has(m[1])) {
-        seen.add(m[1]);
-        problems.push(`${shown}: "npm run ${m[1]}" is not a script in package.json`);
+    const lines = readFileSync(file, "utf8").split(/\r?\n/);
+    let fence = false;
+    let skipFence = false;
+    lines.forEach((line, i) => {
+      const marked = line.includes("docs-check-ignore") || (i > 0 && lines[i - 1].includes("docs-check-ignore"));
+      if (/^\s*(```|~~~)/.test(line)) {
+        fence = !fence;
+        skipFence = fence && marked; // a marker before a fence skips the whole block
+        return;
       }
-    }
+      if (marked || (fence && skipFence)) return;
+      const code = fence ? [line] : [...line.matchAll(/`([^`]+)`/g)].map((m) => m[1]);
+      for (const chunk of code) {
+        for (const m of chunk.matchAll(/npm run ([\w:.-]+)/g)) {
+          if (!scripts.has(m[1]) && !seen.has(m[1])) {
+            seen.add(m[1]);
+            problems.push(`${shown}: "npm run ${m[1]}" is not a script in package.json`);
+          }
+        }
+      }
+    });
   }
   return problems;
 }

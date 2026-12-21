@@ -87,3 +87,72 @@ test("an npm script named in the docs that package.json lacks fails", () => {
     assert.match(problems[0], /nope/);
   });
 });
+
+// ADR index: only real index entries count, not a number or filename mentioned elsewhere.
+test("an ADR only mentioned in prose or by filename is still missing from the index", () => {
+  withDocs(
+    {
+      ...goodSet,
+      "docs/adr/README.md": "See 0003-third.md and decision 0003 for more.\n\nIndex: 0001 first, 0002 second.\n",
+      "docs/adr/0003-third.md": "# Third\n",
+    },
+    (root) => {
+      const problems = checkDocs(root);
+      assert.equal(problems.length, 1);
+      assert.match(problems[0], /0003-third\.md/);
+    },
+  );
+});
+
+test("an ADR listed as a bullet entry counts as indexed", () => {
+  withDocs(
+    {
+      ...goodSet,
+      "docs/adr/README.md": "- 0001 first\n- [0002 second](0002-second.md)\n",
+    },
+    (root) => assert.deepEqual(checkDocs(root), []),
+  );
+});
+
+// npm run: only inline code and fenced code count; an ignore marker skips a line.
+test("an npm script named only in prose is not checked", () => {
+  withDocs({ ...nodeSet, "docs/guide.md": "You can npm run nope in prose.\n" }, (root) => {
+    assert.deepEqual(checkDocs(root), []);
+  });
+});
+
+test("an npm script in a fenced code block that package.json lacks fails", () => {
+  withDocs({ ...nodeSet, "docs/guide.md": "```sh\nnpm run nope\n```\n" }, (root) => {
+    const problems = checkDocs(root);
+    assert.equal(problems.length, 1);
+    assert.match(problems[0], /nope/);
+  });
+});
+
+test("the docs-check-ignore marker skips an npm script on its line or the line before", () => {
+  withDocs(
+    {
+      ...nodeSet,
+      "docs/guide.md":
+        "`npm run old` <!-- docs-check-ignore -->\n\n<!-- docs-check-ignore -->\n```sh\nnpm run older\n```\n",
+    },
+    (root) => assert.deepEqual(checkDocs(root), []),
+  );
+});
+
+// Node version: a comparison that cannot be made is a problem, not a silent pass.
+test("a README with no Node minimum phrase fails when engines.node exists", () => {
+  withDocs({ ...nodeSet, "README.md": "Requirements: Node.js.\n" }, (root) => {
+    const problems = checkDocs(root);
+    assert.equal(problems.length, 1);
+    assert.match(problems[0], /minimum/);
+  });
+});
+
+test("an engines.node that cannot be parsed fails", () => {
+  withDocs({ ...nodeSet, "package.json": JSON.stringify({ engines: { node: "lts/*" }, scripts: { test: "x" } }) }, (root) => {
+    const problems = checkDocs(root);
+    assert.equal(problems.length, 1);
+    assert.match(problems[0], /engines/);
+  });
+});
