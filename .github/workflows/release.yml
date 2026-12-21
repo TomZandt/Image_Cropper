@@ -19,12 +19,35 @@ jobs:
       release_created: ${{ steps.rp.outputs.release_created }}
       release_id: ${{ steps.rp.outputs.id }}
       tag_name: ${{ steps.rp.outputs.tag_name }}
+      prs_created: ${{ steps.rp.outputs.prs_created }}
+      pr: ${{ steps.rp.outputs.pr }}
     steps:
       - id: rp
         uses: googleapis/release-please-action@v5
         with:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
+
+  # release-please bumps Cargo.toml but leaves Cargo.lock behind, which breaks the
+  # `--locked` CI checks. Keep the lockfile in step on the release PR's branch.
+  sync-lockfile:
+    needs: release-please
+    if: ${{ needs.release-please.outputs.prs_created == 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ fromJSON(needs.release-please.outputs.pr).headBranchName }}
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Update the lockfile version
+        run: |
+          cargo update --workspace --manifest-path src-tauri/Cargo.toml
+          if ! git diff --quiet; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -am "chore: sync Cargo.lock with the release version"
+            git push
+          fi
 
   build:
     needs: release-please
