@@ -49,12 +49,12 @@ title.
 1. **Branch.** Everyone, people and agents alike, works on a branch and opens a pull request into `main`.
    CI must pass (lint, docs, then Linux), and the PR title is a Conventional Commit. PRs are squash-merged.
    Agents queue the merge with `gh pr merge --auto --squash`, and GitHub merges once the required checks pass.
-   Agents never merge the "chore: release" pull request: merging it is the release, and only the owner does that.
+   Agents never merge the "chore(main): release" pull request (its branch starts `release-please--`): merging it is the release, and only the owner does that.
 2. **`main` is the live development line.** Merging to `main` does not release anything.
 3. **Try it before releasing.** Build locally with `npm run tauri build` from `main` or from any branch. To get
    installers for all three systems without a local setup, run **Actions > Test build > Run workflow** and pick a
    branch, tag or commit. The files are attached to that run for 14 days and are unsigned.
-4. **Release when ready.** After each merge, release-please keeps one open pull request titled "chore: release X.Y.Z",
+4. **Release when ready.** After each merge, release-please keeps one open pull request titled "chore(main): release X.Y.Z",
    with the next version worked out from the Conventional Commits since the last tag, and the changelog. That pull
    request is the release button: merging it tags `vX.Y.Z`, publishes the GitHub release and attaches the Linux,
    macOS and Windows installers (`.github/workflows/release.yml`), after running the Rust tests on all three first. Leave it open until you want to ship.

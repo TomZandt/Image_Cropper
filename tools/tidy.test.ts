@@ -30,7 +30,7 @@ function commit(cwd: string, file: string, text: string): void {
 }
 
 function tidy(cwd: string, ...flags: string[]): string {
-  return execFileSync(process.execPath, [TIDY, ...flags], { cwd, env: ENV, encoding: "utf8" });
+  return execFileSync(process.execPath, [TIDY, "--idle-minutes=0", ...flags], { cwd, env: ENV, encoding: "utf8" });
 }
 
 // A bare origin and a clone of it with one commit on main.
@@ -218,7 +218,12 @@ test("puts the main checkout back on main instead of removing it", () => {
     git(other, "commit", "-q", "-m", "squash");
     git(other, "push", "-q", "origin", "main");
     git(other, "push", "-q", "origin", "--delete", "feat/done");
+    // The main checkout always has ignored folders (.claude, .scratch); they must not block this.
+    writeFileSync(join(t.repo, ".git", "info", "exclude"), ".scratch/\n");
+    mkdirSync(join(t.repo, ".scratch"));
+    writeFileSync(join(t.repo, ".scratch", "n.md"), "notes");
     tidy(t.repo);
+    assert.ok(existsSync(join(t.repo, ".scratch", "n.md")));
     assert.equal(git(t.repo, "branch", "--show-current"), "main");
     assert.ok(!branches(t.repo).includes("feat/done"));
     assert.equal(git(t.repo, "rev-parse", "main"), git(t.repo, "rev-parse", "origin/main"));

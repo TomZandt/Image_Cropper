@@ -40,5 +40,5 @@
 
 **Auto-merge** — an agent queues its pull request with `gh pr merge --auto --squash`, and GitHub merges it once the required checks pass. Never used on the Release PR.
 
-**Release PR** — the open "chore: release X.Y.Z" pull request that release-please keeps up to date. Merging it is the release: it tags the version, publishes it and builds the installers. Only the owner merges it.
+**Release PR** — the open "chore(main): release X.Y.Z" pull request that release-please keeps up to date. Merging it is the release: it tags the version, publishes it and builds the installers. Only the owner merges it.
 

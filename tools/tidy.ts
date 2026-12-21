@@ -4,10 +4,14 @@
 // reported. Run: npm run tidy   (add --dry-run to only report)
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { dirname, resolve, relative, isAbsolute } from "node:path";
+import { statSync } from "node:fs";
+import { dirname, resolve, relative, isAbsolute, join } from "node:path";
 
 const run = promisify(execFile);
 const dry = process.argv.includes("--dry-run");
+// A workspace touched this recently may still have an agent working in it, so it is left for next time.
+const idleArg = process.argv.find((a) => a.startsWith("--idle-minutes="));
+const IDLE_MS = (idleArg ? Number(idleArg.split("=")[1]) : 5) * 60_000;
 
 // Branches we never touch: the trunk and the release bot's pull request branch.
 const PROTECTED = (name: string) => name === "main" || name.startsWith("release-please--");
@@ -26,6 +30,7 @@ async function ok(cmd: string, args: string[]): Promise<boolean> {
   }
 }
 
+const firstLine = (e: unknown) => String(e instanceof Error ? e.message : e).split("\n").find((l) => l.trim()) ?? "";
 const git = (...args: string[]) => out("git", args);
 
 // Rebuildable folders that may be thrown away with a worktree. Any other git-ignored file might be
@@ -33,11 +38,26 @@ const git = (...args: string[]) => out("git", args);
 const DISPOSABLE = ["node_modules/", "src-tauri/target/", "dist/"];
 
 // Why a worktree cannot be removed yet, or null when it holds nothing worth keeping.
-async function worktreeHolds(wt: string): Promise<string | null> {
+async function worktreeHolds(wt: string, isMainCheckout: boolean): Promise<string | null> {
   const lines = (await out("git", ["-C", wt, "status", "--porcelain", "--ignored"])).split("\n").filter(Boolean);
   if (lines.some((l) => !l.startsWith("!! "))) return "uncommitted changes";
+  // Switching branches in the main checkout deletes nothing, so its ignored folders do not matter.
+  if (isMainCheckout) return null;
   const keep = lines.map((l) => l.slice(3)).filter((f) => !DISPOSABLE.some((d) => f === d || f.startsWith(d)));
   return keep.length ? `ignored files (${keep.slice(0, 3).join(", ")})` : null;
+}
+
+// True when the workspace's git state changed within the idle window (an agent may be mid-task).
+async function recentlyActive(wt: string): Promise<boolean> {
+  if (IDLE_MS <= 0) return false;
+  const gitdir = await out("git", ["-C", wt, "rev-parse", "--absolute-git-dir"]);
+  return ["index", join("logs", "HEAD")].some((f) => {
+    try {
+      return Date.now() - statSync(join(gitdir, f)).mtimeMs < IDLE_MS;
+    } catch {
+      return false;
+    }
+  });
 }
 
 // Why it is safe to delete `branch`, or null when it is not. A merged pull request at exactly this
@@ -73,6 +93,10 @@ async function main() {
   const kept: string[] = [];
   const done: string[] = [];
   const say = (s: string) => console.log(s);
+  const record = (s: string) => {
+    done.push(s);
+    say(`- ${s}`);
+  };
 
   say(dry ? "Dry run: nothing will be changed.\n" : "");
   await git("fetch", "--prune", "origin");
@@ -95,6 +119,7 @@ async function main() {
   for (const row of locals) {
     const [name, tip, track] = row.split("\t");
     if (PROTECTED(name)) continue;
+    try {
     const proof = await onMain(name, tip, track === "[gone]");
     if (!proof) {
       const ahead = await git("rev-list", "--count", `origin/main..${tip}`);
@@ -103,25 +128,32 @@ async function main() {
     }
     const wt = worktrees.get(name);
     if (wt) {
-      const holds = await worktreeHolds(wt);
+      const holds = await worktreeHolds(wt, resolve(wt) === root);
       if (holds) {
         kept.push(`${name}: KEPT, its worktree ${wt} has ${holds}`);
+        continue;
+      }
+      if (resolve(wt) !== root && (await recentlyActive(wt))) {
+        kept.push(`${name}: KEPT for now, its worktree was active in the last ${IDLE_MS / 60_000} minutes; run tidy again later`);
         continue;
       }
       if (resolve(wt) === root) {
         // The main checkout can never be removed. Put it back on main, then the branch can go.
         if (!dry) await out("git", ["-C", wt, "switch", "main"]);
-        done.push(`switched the main checkout back to main`);
+        record(`switched the main checkout back to main`);
       } else if (resolve(wt) === resolve(here)) {
         kept.push(`${name}: KEPT, you are inside it; run tidy from the main checkout`);
         continue;
       } else {
         if (!dry) await git("worktree", "remove", wt);
-        done.push(`removed worktree ${wt}`);
+        record(`removed worktree ${wt}`);
       }
     }
     if (!dry) await git("branch", "-D", name);
-    done.push(`deleted local ${name} (${proof}). Restore: git branch ${name} ${tip}`);
+    record(`deleted local ${name} (${proof}). Restore: git branch ${name} ${tip}`);
+    } catch (e) {
+      kept.push(`${name}: KEPT, git refused: ${firstLine(e)}`);
+    }
   }
 
   // Remote branches.
@@ -130,28 +162,37 @@ async function main() {
     const [ref, tip] = row.split("\t");
     const name = ref.replace(/^refs\/remotes\/origin\//, "");
     if (name === "HEAD" || PROTECTED(name)) continue;
+    try {
     const proof = await onMain(name, tip, false);
     if (!proof) {
       kept.push(`origin/${name}: KEPT, no merged pull request at this commit`);
       continue;
     }
     if (!dry) await git("push", "origin", "--delete", name);
-    done.push(`deleted remote ${name} (${proof}). Restore: git push origin ${tip}:refs/heads/${name}`);
+    record(`deleted remote ${name} (${proof}). Restore: git push origin ${tip}:refs/heads/${name}`);
+    } catch (e) {
+      kept.push(`origin/${name}: KEPT, git refused: ${firstLine(e)}`);
+    }
   }
 
   // Bring main level with GitHub, only ever by fast-forward.
-  const mainWt = (await listWorktrees()).get("main");
-  if (mainWt) {
-    const clean = (await out("git", ["-C", mainWt, "status", "--porcelain"])) === "";
-    if (!clean) kept.push("main: not updated, it has uncommitted changes");
-    else if (!dry) await out("git", ["-C", mainWt, "merge", "--ff-only", "origin/main"]);
-    if (clean) done.push("main fast-forwarded to origin/main");
-  } else if (!dry) {
-    await git("fetch", "origin", "main:main");
-    done.push("main fast-forwarded to origin/main");
+  try {
+    const mainWt = (await listWorktrees()).get("main");
+    if (mainWt) {
+      const clean = (await out("git", ["-C", mainWt, "status", "--porcelain"])) === "";
+      if (!clean) kept.push("main: not updated, it has uncommitted changes");
+      else {
+        if (!dry) await out("git", ["-C", mainWt, "merge", "--ff-only", "origin/main"]);
+        record("main fast-forwarded to origin/main");
+      }
+    } else {
+      if (!dry) await git("fetch", "origin", "main:main");
+      record("main fast-forwarded to origin/main");
+    }
+  } catch (e) {
+    kept.push(`main: not updated, it cannot fast-forward (local main has its own commits?): ${firstLine(e)}`);
   }
 
-  for (const d of done) say(`- ${d}`);
   if (done.length === 0) say("- nothing to delete");
   if (kept.length) {
     say("\nLeft alone, check these:");
