@@ -80,6 +80,23 @@ export function fullCrop(source: Size): Crop {
 }
 
 /**
+ * The one rule for an Image with no Crop version yet: it was never opened, so
+ * none of its Crop versions has a crop (a crop with no width or no height is
+ * the "not set" value). An image opened but left at the whole picture does
+ * have a crop, so it is not counted here. An image with no Crop versions at
+ * all also counts as no crop yet (it has no crop to show), which keeps the
+ * Export All count as it was. See GLOSSARY.md.
+ */
+export function hasNoCropYet(versions: { crop: Crop }[]): boolean {
+  return versions.every((v) => v.crop.width === 0 || v.crop.height === 0);
+}
+
+/** The images, in their order, that have no crop yet (see hasNoCropYet). */
+export function imagesWithNoCropYet<T extends { data: { versions: { crop: Crop }[] } }>(images: T[]): T[] {
+  return images.filter((i) => hasNoCropYet(i.data.versions));
+}
+
+/**
  * Zoom/pan view transform: screen = local * zoom + (x, y), where local is the
  * fitted view space used by viewToSource. It only changes how the image is
  * shown; the stored crop (source pixels) is never affected.
