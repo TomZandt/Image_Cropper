@@ -77,10 +77,13 @@ jobs:
     strategy:
       fail-fast: true
       matrix:
+        # macOS is pinned to macos-15 (Apple silicon), not macos-latest: a macos-latest job once waited
+        # 15 minutes with no machine, three times running. macos-15 is a separate pool, and a pin also
+        # stops the macOS version changing under a release.
         include:
           - { label: linux, os: ubuntu-latest, args: "--bundles deb,rpm,appimage" }
-          - { label: macos-arm64, os: macos-latest, args: "--target aarch64-apple-darwin --bundles app,dmg" }
-          - { label: macos-x64, os: macos-latest, args: "--target x86_64-apple-darwin --bundles app,dmg" }
+          - { label: macos-arm64, os: macos-15, args: "--target aarch64-apple-darwin --bundles app,dmg" }
+          - { label: macos-x64, os: macos-15, args: "--target x86_64-apple-darwin --bundles app,dmg" }
           - { label: windows, os: windows-latest, args: "--bundles nsis,msi" }
     steps:
       - uses: actions/checkout@v7
