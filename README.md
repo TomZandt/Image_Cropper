@@ -1,25 +1,74 @@
 # Image Cropper
 
-A cross-platform desktop app for cropping photos into several named versions (for example Instagram 1:1 and YouTube 16:9) without touching the originals. Built with Tauri, React and Rust.
+Crop a whole folder of photos into the sizes you need (Square for Instagram, 16:9 for YouTube, a Story, a link card) in a few clicks. Your originals are never touched.
 
-## Features
+Free and open source for Windows, macOS and Linux.
 
-- Open a folder of JPEG and PNG images. The list is in natural order (`img2` before `img10`), skips hidden and `._` files, and reports any file it could not use. Non-UTF-8 file names work.
-- Several crop versions per image. Each stores its crop rectangle in source pixels, so it is exact whatever the zoom.
-- Remembers recent folders and where you last exported: the folder picker opens beside the last folder, and the start screen lists the last five.
-- Zoom and pan; one composition guide at a time (thirds, centre cross, fine grid, diagonals, golden spiral, safe margin), G to cycle; undo and redo.
-- Aspect lock (Freeform, 1:1, 4:5, 4:3, 3:2, 16:9, 9:16) and an Add version menu with six ready-made sizes (Square, Portrait, Story, Widescreen, Photo, Link card).
-- Per version: editable name, JPEG quality, long edge and output format.
-- Version presets: Instagram 1:1 and YouTube 16:9.
-- Thumbnails and exports respect EXIF orientation.
-- Auto-save to a `<image name>.crop.json` sidecar next to each image, restored when the folder is reopened. Writes are atomic; an unreadable sidecar is kept as `.bak` before being replaced.
-- Export opens a panel that shows exactly which files will be written, where, and which would replace existing ones. Choose a folder for each version (`Square 1x1/IMG_0001.jpg`) or one folder with the version in the file name (`IMG_0001 - Square 1x1.jpg`); the choice is remembered. Names are made safe and unique on every OS. Export all covers every image and version.
-- Previous and Next buttons, or the left and right arrow keys.
-- Decoding, scanning and exporting run off the main thread, so the window stays responsive.
+![Cropping a photo to a square, with the rule-of-thirds guide](docs/screenshots/crop.png)
+
+## What it does
+
+1. **Open a folder** of JPEG or PNG photos, or drop one onto the window.
+2. **Crop each photo** by dragging the box. Pick a shape (1:1, 4:5, 16:9 and more), or use a ready-made size such as Square, Portrait, Story or Widescreen.
+3. **Add as many sizes as you like** to the same photo. Each one is a version that exports as its own file. One click adds a version to every photo in the folder.
+4. **Export.** You see exactly which files will be written and where before anything happens.
+
+Everything saves as you go, so you can close the app and pick up where you left off.
+
+![The start screen](docs/screenshots/start.png)
+
+## Made to be easy
+
+- **Nothing to learn first.** One screen: your photos on the left, the picture in the middle, your sizes on the right.
+- **Your originals are safe.** Crops are saved in a small `.crop.json` file next to each photo. Exports go to a folder you choose.
+- **Undo and redo** for every change (Ctrl+Z, Ctrl+Shift+Z; Cmd on a Mac). Deleting a size can be undone too.
+- **Composition guides** to line up a shot: rule of thirds, centre cross, fine grid, diagonals, golden spiral and a safe margin. Press G to switch.
+- **Exact when you need it.** Type the crop's position and size in pixels, or zoom in and pan for fine work.
+- **Colours stay right.** Photos with a colour profile are converted to sRGB on export so they look the same on the web and on phones.
+- **Tidy exports.** Put each size in its own folder (`Square 1x1/IMG_0001.jpg`), or keep everything in one folder with the size in the name (`IMG_0001 - Square 1x1.jpg`). Names are safe on every system, and you are warned before a file is replaced.
+- **Big folders are fine.** Export all shows its progress, and the window stays responsive.
+- **Picks up where you left off.** The app reopens your last folder, and remembers where you last exported.
+
+![The export panel listing the files that will be written](docs/screenshots/export.png)
 
 ## Install
 
-Installers for Windows (`.exe`, `.msi`), macOS (`.dmg`) and Linux (`.deb`, `.rpm`, `.AppImage`) are on the [Releases page](https://github.com/TomZandt/Image_Cropper/releases). Arch-based systems can build a package with `makepkg -si` in `packaging/arch/`. The installers are not signed yet, so Windows and macOS warn first. See [docs/INSTALL.md](docs/INSTALL.md).
+Download the installer for your system from the [Releases page](https://github.com/TomZandt/Image_Cropper/releases):
+
+| System | File |
+|--------|------|
+| Windows | `.exe` (installer) or `.msi` |
+| macOS | `.dmg` (Apple silicon and Intel versions) |
+| Linux | `.AppImage` (any distribution), `.deb` (Debian, Ubuntu, Mint) or `.rpm` (Fedora, openSUSE) |
+| Arch Linux | `makepkg -si` in `packaging/arch/` |
+
+The installers are not signed yet, so Windows and macOS show a warning the first time. [docs/INSTALL.md](docs/INSTALL.md) shows how to get past it, step by step.
+
+## Keyboard shortcuts
+
+| Keys | What it does |
+|------|--------------|
+| Ctrl+O (Cmd+O) | Open a folder |
+| Left and right arrows | Previous and next photo |
+| Ctrl+E (Cmd+E) | Export this photo |
+| Ctrl+Shift+E (Cmd+Shift+E) | Export the whole folder |
+| Ctrl+Z, Ctrl+Shift+Z | Undo, redo |
+| G | Cycle the composition guide |
+| Scroll, drag | Zoom, pan |
+
+## Support the project
+
+Image Cropper is free, and one person builds and maintains it. If it saves you time, a small donation genuinely helps. Never expected, always appreciated.
+
+<a href="https://www.buymeacoffee.com/tomzandtvalentine"><img src="https://img.buymeacoffee.com/button-api/?text=Buy%20me%20a%20coffee&emoji=%E2%98%95&slug=tomzandtvalentine&button_colour=FFDD00&font_colour=000000&font_family=Cookie&outline_colour=000000&coffee_colour=ffffff" alt="Buy me a coffee" height="48"></a>
+
+Found a problem or have an idea? [Open an issue](https://github.com/TomZandt/Image_Cropper/issues).
+
+---
+
+# For developers
+
+Built with Tauri, React and Rust.
 
 ## Tech stack
 
@@ -76,6 +125,6 @@ Tests sit at three seams: Rust commands called against a temporary folder, the p
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for commit style, versioning and the multi-OS rules, and [GLOSSARY.md](GLOSSARY.md) for the project's terms.
 
-## License
+## Licence
 
-GNU GPLv3. See [LICENSE](LICENSE).
+GNU GPLv3. See [LICENSE](LICENSE). The sample pictures in the screenshots are generated placeholders, not photographs.
