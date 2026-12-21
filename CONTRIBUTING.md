@@ -47,7 +47,9 @@ title.
 ## How work reaches a release
 
 1. **Branch.** Everyone, people and agents alike, works on a branch and opens a pull request into `main`.
-   CI must pass (lint, then Linux), and the PR title is a Conventional Commit. PRs are squash-merged.
+   CI must pass (lint, docs, then Linux), and the PR title is a Conventional Commit. PRs are squash-merged.
+   Agents queue the merge with `gh pr merge --auto --squash`, and GitHub merges once the required checks pass.
+   Agents never merge the "chore: release" pull request: merging it is the release, and only the owner does that.
 2. **`main` is the live development line.** Merging to `main` does not release anything.
 3. **Try it before releasing.** Build locally with `npm run tauri build` from `main` or from any branch. To get
    installers for all three systems without a local setup, run **Actions > Test build > Run workflow** and pick a

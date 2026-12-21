@@ -11,7 +11,7 @@ release-please keeps one open release pull request, with the next version worked
 It gives a deliberate release gate without manual tagging or changelog writing. The repo setting "Allow GitHub Actions to create and approve pull requests" must stay on for release-please to open its pull request.
 
 ## Branch protection
-`main` requires two CI checks (lint, ubuntu-latest). macOS and Windows are tested by the release workflow instead, so a slow or stuck macOS runner does not block merging to pass before a pull request merges, and blocks force pushes and deletion. No approvals are required, and repository admins can override. Released versions were found to need this when a pull request was merged while its checks were failing.
+`main` requires three CI checks (lint, docs, ubuntu-latest). macOS and Windows are tested by the release workflow instead, so a slow or stuck macOS runner does not block merging to pass before a pull request merges, and blocks force pushes and deletion. No approvals are required, and repository admins can override. Released versions were found to need this when a pull request was merged while its checks were failing.
 
 The release pull request is opened by GitHub Actions, and pull requests opened that way do not start CI, so its checks never run. An admin merges it with `gh pr merge --admin` or the "merge without waiting" option on GitHub.
 
