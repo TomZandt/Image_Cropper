@@ -94,6 +94,11 @@ export function hasNoCropYet(versions: { crop: Crop }[]): boolean {
   return versions.every((v) => v.crop.width === 0 || v.crop.height === 0);
 }
 
+/** The images, in their order, that have no crop yet (see hasNoCropYet). */
+export function imagesWithNoCropYet<T extends { data: { versions: { crop: Crop }[] } }>(images: T[]): T[] {
+  return images.filter((i) => hasNoCropYet(i.data.versions));
+}
+
 export interface ViewTransform {
   zoom: number;
   x: number;

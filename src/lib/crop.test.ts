@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { viewToSource, sourceToView, clampToBounds, applyAspect, aspectRatio, ASPECT_PRESETS, fitToContainer, fullCrop, hasNoCropYet, centeredView, zoomAt, MIN_ZOOM, MAX_ZOOM } from "./crop.ts";
+import { viewToSource, sourceToView, clampToBounds, applyAspect, aspectRatio, ASPECT_PRESETS, fitToContainer, fullCrop, hasNoCropYet, imagesWithNoCropYet, centeredView, zoomAt, MIN_ZOOM, MAX_ZOOM } from "./crop.ts";
 
 const sizes = [
   { view: { width: 200, height: 133 }, source: { width: 6000, height: 4000 } },
@@ -136,4 +136,21 @@ test("an image opened but left at the whole picture is not 'no crop yet'", () =>
 test("a crop with zero width or zero height counts as no crop", () => {
   assert.equal(hasNoCropYet([version({ x: 5, y: 5, width: 0, height: 40 })]), true);
   assert.equal(hasNoCropYet([version({ x: 5, y: 5, width: 40, height: 0 })]), true);
+});
+
+test("the images with no crop yet are picked out, in order, and the rest left out", () => {
+  const cropped = { x: 10, y: 10, width: 100, height: 50 };
+  const images = [
+    { name: "a.jpg", data: { versions: [version(emptyCrop)] } },
+    { name: "b.jpg", data: { versions: [version(cropped)] } },
+    { name: "c.jpg", data: { versions: [version(emptyCrop), version(emptyCrop)] } },
+  ];
+  assert.deepEqual(imagesWithNoCropYet(images).map((i) => i.name), ["a.jpg", "c.jpg"]);
+});
+
+test("once an image is given a crop it is no longer picked out", () => {
+  const images = [{ name: "a.jpg", data: { versions: [version(emptyCrop)] } }];
+  assert.equal(imagesWithNoCropYet(images).length, 1);
+  images[0].data.versions[0] = version({ x: 1, y: 1, width: 20, height: 20 });
+  assert.equal(imagesWithNoCropYet(images).length, 0);
 });
