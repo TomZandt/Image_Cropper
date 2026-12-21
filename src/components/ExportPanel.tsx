@@ -31,6 +31,8 @@ const LAYOUTS: { value: ExportLayout; label: string; example: string }[] = [
 ];
 
 const SHOWN = 4;
+/** Rows of the "no crop yet" list shown before it collapses to "+N more". */
+const MAX_UNCROPPED_SHOWN = 50;
 
 // Says what an export will write and where, before anything is written.
 const ExportPanel: React.FC<Props> = ({ scope, onCancel, onExport }) => {
@@ -141,24 +143,25 @@ const ExportPanel: React.FC<Props> = ({ scope, onCancel, onExport }) => {
           </div>
         )}
         {uncropped > 0 && (
-          <p className="mt-2 text-xs text-smoke" role="status">
-            {uncropped} {uncropped === 1 ? 'image has' : 'images have'} not been opened yet, so {uncropped === 1 ? 'it' : 'they'} will be exported whole.
-          </p>
-        )}
-        {uncropped > 0 && (
-          <ul aria-label="Images with no crop yet" className="mt-2 max-h-28 space-y-0.5 overflow-y-auto border border-line p-2 text-xs">
-            {uncroppedImages.map((i) => (
-              <li key={i.path} className="flex items-center gap-2 text-paper/90">
-                <span className="min-w-0 flex-1 truncate">{i.name}</span>
-                <span className="inline-flex shrink-0 items-center gap-1 border border-line-strong px-1.5 py-0.5 text-smoke">
-                  <svg aria-hidden="true" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="1.5">
-                    <path d="M4 1v11h11M1 4h11v11" />
-                  </svg>
-                  No crop yet
-                </span>
-              </li>
-            ))}
-          </ul>
+          <>
+            <p className="mt-2 text-xs text-smoke" role="status">
+              {uncropped} {uncropped === 1 ? 'image has' : 'images have'} not been opened yet, so {uncropped === 1 ? 'it' : 'they'} will be exported whole.
+            </p>
+            <ul aria-label="Images with no crop yet" className="mt-2 max-h-28 space-y-0.5 overflow-y-auto border border-line p-2 text-xs">
+              {uncroppedImages.slice(0, MAX_UNCROPPED_SHOWN).map((i) => (
+                <li key={i.path} className="flex items-center gap-2 text-paper/90">
+                  <span className="min-w-0 flex-1 truncate">{i.name}</span>
+                  <span className="inline-flex shrink-0 items-center gap-1 border border-line-strong px-1.5 py-0.5 text-smoke">
+                    <svg aria-hidden="true" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="1.5">
+                      <path d="M4 1v11h11M1 4h11v11" />
+                    </svg>
+                    No crop yet
+                  </span>
+                </li>
+              ))}
+              {uncropped > MAX_UNCROPPED_SHOWN && <li className="text-smoke">+{uncropped - MAX_UNCROPPED_SHOWN} more</li>}
+            </ul>
+          </>
         )}
         {replaced > 0 && (
           <p className="mt-2 text-xs text-danger" role="status">
