@@ -1,6 +1,6 @@
 use crate::image_jobs::run_blocking;
 use std::path::PathBuf;
-use tauri::command;
+use tauri::{command, Emitter};
 
 pub use crate::sidecar::{CropVersion, ImageCropData, LoadedCropData, OutputFormat};
 use serde::Serialize;
@@ -303,23 +303,52 @@ pub struct ImageResult {
 /// never short-circuiting the rest.
 #[command]
 pub async fn export_all(
+    app: tauri::AppHandle,
     images: Vec<ImageExport>,
     output_dir: PathBuf,
     layout: Option<ExportLayout>,
 ) -> Result<Vec<ImageResult>, String> {
-    run_blocking(move || export_all_sync(images, output_dir, layout.unwrap_or_default())).await
+    export_all_reporting(images, output_dir, layout, move |done, total| {
+        // Progress is only a display aid, so a failed emit is not worth failing the export.
+        let _ = app.emit("export-progress", ExportProgress { done, total });
+    })
+    .await
+}
+
+/// `export_all` with the progress callback supplied by the caller (tests pass a no-op).
+pub async fn export_all_reporting(
+    images: Vec<ImageExport>,
+    output_dir: PathBuf,
+    layout: Option<ExportLayout>,
+    on_progress: impl Fn(usize, usize) + Send + 'static,
+) -> Result<Vec<ImageResult>, String> {
+    run_blocking(move || {
+        export_all_sync(images, output_dir, layout.unwrap_or_default(), on_progress)
+    })
+    .await
+}
+
+/// How far an export of many images has got, sent to the window after each image.
+#[derive(Clone, Serialize)]
+struct ExportProgress {
+    done: usize,
+    total: usize,
 }
 
 fn export_all_sync(
     images: Vec<ImageExport>,
     output_dir: PathBuf,
     layout: ExportLayout,
+    on_progress: impl Fn(usize, usize),
 ) -> Result<Vec<ImageResult>, String> {
     create_output_dir(&output_dir)?;
     let mut used = HashSet::new();
+    let total = images.len();
+    on_progress(0, total);
     Ok(images
         .into_iter()
-        .map(|image| {
+        .enumerate()
+        .map(|(index, image)| {
             let path = image.path.clone();
             let versions = image.versions.clone();
             let results = export_versions_tracked(image, &output_dir, layout, &mut used)
@@ -329,6 +358,7 @@ fn export_all_sync(
                         .map(|v| VersionResult::failed(v, &e))
                         .collect()
                 });
+            on_progress(index + 1, total);
             ImageResult { path, results }
         })
         .collect())
@@ -669,7 +699,7 @@ mod export_tests {
                 versions: vec![crop_version("V1", 0, 0, None)],
             },
         ];
-        let res = export_all_sync(jobs, out.clone(), ExportLayout::Folders).unwrap();
+        let res = export_all_sync(jobs, out.clone(), ExportLayout::Folders, |_, _| {}).unwrap();
         assert_eq!(res.len(), 3);
         assert!(res[0].results.iter().all(|r| r.ok));
         assert!(res[1].results.iter().all(|r| !r.ok));
@@ -696,6 +726,7 @@ mod export_tests {
             vec![jobs(a_png.clone()), jobs(upper), jobs(a_png)],
             out.clone(),
             ExportLayout::Folders,
+            |_, _| {},
         )
         .unwrap();
         assert!(
@@ -806,5 +837,18 @@ mod export_tests {
         assert_eq!(sanitize_name("Square 1:1"), "Square 1x1");
         assert_eq!(sanitize_name("Story 9:16"), "Story 9x16");
         assert_eq!(sanitize_name("Note: final"), "Note_ final");
+    }
+
+    #[test]
+    fn export_all_reports_progress_after_each_image() {
+        let dir = tempfile::tempdir().unwrap();
+        let out = dir.path().join("out");
+        let seen = std::cell::RefCell::new(Vec::new());
+        let res = export_all_sync(Vec::new(), out, ExportLayout::Folders, |done, total| {
+            seen.borrow_mut().push((done, total))
+        })
+        .unwrap();
+        assert!(res.is_empty());
+        assert_eq!(*seen.borrow(), vec![(0, 0)]);
     }
 }

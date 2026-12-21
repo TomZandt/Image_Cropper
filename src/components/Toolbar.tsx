@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { keyToStep, keyToCommand } from '../lib/navigation';
 import { useStepImage } from '../lib/useStepImage';
 import { invoke } from '@tauri-apps/api/core';
+import { listen } from '@tauri-apps/api/event';
 import { useImageStore } from '../stores/imageStore';
 import { VersionResult, ImageResult } from '../types';
 import { Button } from '../components/ui/button';
@@ -25,6 +26,7 @@ const Toolbar: React.FC = () => {
       await job();
     } finally {
       setBusy(null);
+      useImageStore.getState().setExportProgress(null);
     }
   };
   const handleOpenFolder = () => run('open', openFolder);
@@ -74,6 +76,20 @@ const Toolbar: React.FC = () => {
   const handleExport = () => canExport && busy === null && setPanel('image');
   const handleExportAll = () => images.length > 0 && busy === null && setPanel('all');
 
+  // The backend reports each finished image while a whole folder exports.
+  const exportProgress = useImageStore((s) => s.exportProgress);
+  useEffect(() => {
+    let unlisten: (() => void) | undefined;
+    let cancelled = false;
+    listen<{ done: number; total: number }>('export-progress', (e) => useImageStore.getState().setExportProgress(e.payload))
+      .then((fn) => (cancelled ? fn() : (unlisten = fn)))
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+      unlisten?.();
+    };
+  }, []);
+
   const step = useStepImage();
 
   useEffect(() => {
@@ -102,13 +118,27 @@ const Toolbar: React.FC = () => {
 
   return (
     <>
-      <header className="flex h-12 shrink-0 items-center gap-4 border-b border-line px-4">
+      <header className="relative flex h-12 shrink-0 items-center gap-4 border-b border-line px-4">
+        {busy === 'export' && exportProgress && exportProgress.total > 1 && (
+          <div
+            role="progressbar"
+            aria-label="Export progress"
+            aria-valuemin={0}
+            aria-valuemax={exportProgress.total}
+            aria-valuenow={exportProgress.done}
+            className="absolute inset-x-0 bottom-[-1px] h-0.5 bg-line"
+          >
+            <div className="h-full bg-lime transition-[width] duration-200" style={{ width: `${(exportProgress.done / exportProgress.total) * 100}%` }} />
+          </div>
+        )}
         <h1 className="font-display text-xl uppercase leading-none tracking-wide">Image Cropper</h1>
         <div className="min-w-0 flex-1 truncate text-center text-xs text-smoke" aria-live="polite">
           {busy === 'open' ? (
             'Opening folder...'
           ) : busy === 'export' ? (
-            'Exporting...'
+            exportProgress && exportProgress.total > 1
+              ? `Exporting image ${Math.min(exportProgress.done + 1, exportProgress.total)} of ${exportProgress.total}...`
+              : 'Exporting...'
           ) : saveState === 'pending' ? (
             'Saving...'
           ) : saveState === 'saved' ? (
