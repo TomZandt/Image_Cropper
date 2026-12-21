@@ -51,7 +51,7 @@ export function createAutosaver({ delayMs, save, onError, onIdle }: AutosaverOpt
   };
 }
 
-/** An image with no saved versions starts with one full-image "Original" version. */
+/** An image with no saved versions starts with one full-image "Crop 1" version. */
 export function withDefaultVersion(data: ImageCropData, newId: () => string): ImageCropData {
   if (data.versions.length > 0) return data;
   const id = newId();
@@ -59,7 +59,7 @@ export function withDefaultVersion(data: ImageCropData, newId: () => string): Im
     versions: [
       {
         id,
-        name: 'Original',
+        name: 'Crop 1',
         aspect: 'Freeform',
         crop: { x: 0, y: 0, width: 0, height: 0 }, // filled with the full image once its size is known
         export: { longEdge: 1080, jpegQuality: 90 },

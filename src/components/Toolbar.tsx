@@ -124,7 +124,7 @@ const Toolbar: React.FC = () => {
             disabled={images.length === 0 || busy !== null}
             title="Export every version of every image into a folder you choose (Ctrl+Shift+E)"
           >
-            Export all images
+            {images.length > 1 ? `Export whole folder (${images.length})` : 'Export whole folder'}
           </Button>
           <Button
             variant="primary"
@@ -132,7 +132,7 @@ const Toolbar: React.FC = () => {
             disabled={!canExport || busy !== null}
             title="Export every version of this image into a folder you choose (Ctrl+E)"
           >
-            Export this image
+            {current && current.data.versions.length > 1 ? `Export ${current.data.versions.length} versions` : 'Export this image'}
           </Button>
         </div>
       </header>

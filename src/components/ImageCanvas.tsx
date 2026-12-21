@@ -279,13 +279,13 @@ const ImageCanvas: React.FC = () => {
                   -
                 </button>
                 <span className="min-w-12 px-1 text-center tabular-nums text-paper/90" aria-label="Zoom level">
-                  {Math.round(t.zoom * 100)}%
+                  {Math.abs(t.zoom - 1) < 0.005 ? 'Fit' : `${Math.round(t.zoom * 100)}%`}
                 </span>
                 <button type="button" className={zoomButton} onClick={() => zoomBy(1.5)} disabled={t.zoom >= MAX_ZOOM} aria-label="Zoom in">
                   +
                 </button>
                 <button type="button" className={`${zoomButton} border-l border-line-strong px-2.5`} onClick={resetView} title="Fit the image to the window">
-                  Fit
+                  Reset
                 </button>
               </div>
             </div>
