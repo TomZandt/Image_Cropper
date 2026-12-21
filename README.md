@@ -21,28 +21,19 @@ Everything saves as you go, so you can close the app and pick up where you left 
 
 - **Nothing to learn first.** One screen: your photos on the left, the picture in the middle, your sizes on the right.
 - **Your originals are safe.** Crops are saved in a small `.crop.json` file next to each photo. Exports go to a folder you choose.
-- **Undo and redo** for every change (Ctrl+Z, Ctrl+Shift+Z; Cmd on a Mac). Deleting a size can be undone too.
+- **Undo and redo** for every change (see [Keyboard shortcuts](#keyboard-shortcuts)). Deleting a size can be undone too.
 - **Composition guides** to line up a shot: rule of thirds, centre cross, fine grid, diagonals, golden spiral and a safe margin. Press G to switch.
 - **Exact when you need it.** Type the crop's position and size in pixels, or zoom in and pan for fine work.
 - **Colours stay right.** Photos with a colour profile are converted to sRGB on export so they look the same on the web and on phones.
 - **Tidy exports.** Put each size in its own folder (`Square 1x1/IMG_0001.jpg`), or keep everything in one folder with the size in the name (`IMG_0001 - Square 1x1.jpg`). Names are safe on every system, and you are warned before a file is replaced.
-- **Big folders are fine.** Export all shows its progress, and the window stays responsive.
+- **Big folders are fine.** Export all shows a progress bar, and the window stays responsive.
 - **Picks up where you left off.** The app reopens your last folder, and remembers where you last exported.
 
 ![The export panel listing the files that will be written](docs/screenshots/export.png)
 
 ## Install
 
-Download the installer for your system from the [Releases page](https://github.com/TomZandt/Image_Cropper/releases):
-
-| System | File |
-|--------|------|
-| Windows | `.exe` (installer) or `.msi` |
-| macOS | `.dmg` (Apple silicon and Intel versions) |
-| Linux | `.AppImage` (any distribution), `.deb` (Debian, Ubuntu, Mint) or `.rpm` (Fedora, openSUSE) |
-| Arch Linux | `makepkg -si` in `packaging/arch/` |
-
-The installers are not signed yet, so Windows and macOS show a warning the first time. [docs/INSTALL.md](docs/INSTALL.md) shows how to get past it, step by step.
+Download the installer for your system from the [Releases page](https://github.com/TomZandt/Image_Cropper/releases). [docs/INSTALL.md](docs/INSTALL.md) says which file to pick for Windows, macOS and Linux, and how to get past the first-run warning on the unsigned installers.
 
 ## Keyboard shortcuts
 
@@ -52,9 +43,11 @@ The installers are not signed yet, so Windows and macOS show a warning the first
 | Left and right arrows | Previous and next photo |
 | Ctrl+E (Cmd+E) | Export this photo |
 | Ctrl+Shift+E (Cmd+Shift+E) | Export the whole folder |
-| Ctrl+Z, Ctrl+Shift+Z | Undo, redo |
+| Ctrl+Z (Cmd+Z) | Undo |
+| Ctrl+Shift+Z or Ctrl+Y (Cmd+Shift+Z or Cmd+Y) | Redo |
+| Esc | Close the export panel |
 | G | Cycle the composition guide |
-| Scroll, drag | Zoom, pan |
+| Scroll, drag | Zoom, pan (hold Ctrl while scrolling to zoom faster) |
 
 ## Support the project
 
@@ -78,7 +71,7 @@ Built with Tauri, React and Rust.
 | Canvas | Konva (`react-konva`) |
 | State | Zustand with Immer |
 | Backend | Rust, Tauri 2 (`tauri-plugin-dialog` for folder pickers) |
-| Images | Rust `image`, `kamadak-exif`, `rayon` for parallel export |
+| Images | Rust `image`, `kamadak-exif`, `rayon` for parallel export, `moxcms` for colour profile conversion to sRGB |
 
 ## Development
 
@@ -93,37 +86,36 @@ npm ci                   # exact versions from the lockfile; everything stays in
 npm run tauri dev        # run the app
 npm run tauri build      # build installers
 npm run build            # typecheck and build the frontend
-npm test                 # TypeScript tests (src/lib/*.test.ts)
-cd src-tauri && cargo test --locked && cargo clippy --locked -- -D warnings
 ```
+
+[CONTRIBUTING.md](CONTRIBUTING.md#before-you-push) lists the checks to run before you push.
 
 ## Project structure
 
 ```
 src/                     React frontend
-  components/            Toolbar, ImageList, ImageCanvas, VersionPanel, grid overlay, ui/ (shadcn)
-  lib/                   Pure logic with tests: crop (view to source pixels), grid, presets,
-                         versions, version-fields, autosave, navigation
-  stores/                Zustand stores (images, grid)
+  components/            Toolbar, ImageList, ImageCanvas, VersionPanel, ExportPanel, guide picker and
+                         overlays, ui/ (shadcn)
+  lib/                   Pure logic with tests: crop (view to source pixels), grid, presets, versions,
+                         history (undo and redo), autosave, navigation and shortcuts, crop and file-name rules
+  stores/                Zustand stores (images, grid, recent folders)
   types.ts               Shared data types
 src-tauri/               Rust backend
   src/folder_scan.rs     Sorted, filtered folder listing with a skipped-files report
   src/sidecar.rs         Sidecar type, atomic save, load and .bak backup
   src/image_jobs.rs      Thumbnails and folder load, run off the main thread
   src/image_processing.rs  Crop, resize, EXIF orientation, encode
+  src/color.rs           Convert embedded colour profiles to sRGB
   src/commands.rs        Export and sidecar commands
   src/path_codec.rs      Carries non-UTF-8 paths across the frontend boundary
+tools/                   Docs check (npm run check:docs)
 packaging/arch/          Arch PKGBUILD
-docs/                    INSTALL, plan and status, ADRs, agent docs
+docs/                    Install guide, decision records (docs/adr), agent docs, screenshots
 ```
-
-## Testing
-
-Tests sit at three seams: Rust commands called against a temporary folder, the pure Crop module in TypeScript, and a CI matrix on Linux, macOS and Windows. Prefer these over adding new seams.
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for commit style, versioning and the multi-OS rules, and [GLOSSARY.md](GLOSSARY.md) for the project's terms.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for commit style, versioning, the multi-OS rules and the pre-push checks, and [GLOSSARY.md](GLOSSARY.md) for the project's terms.
 
 ## Licence
 

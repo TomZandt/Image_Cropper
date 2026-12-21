@@ -11,7 +11,9 @@
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview",
-    "test": "node --test \"src/lib/*.test.ts\"",
+    "test": "node --test \"src/lib/*.test.ts\" \"tools/*.test.ts\"",
+    "check:docs": "node tools/check-docs.ts",
+    "screenshots:pictures": "node tools/screenshots/placeholder-pictures.ts",
     "tauri": "tauri"
   },
   "dependencies": {

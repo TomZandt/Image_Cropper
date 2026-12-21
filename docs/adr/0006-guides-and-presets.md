@@ -9,4 +9,4 @@ One guide at a time, chosen from a list or cycled with G: off, rule of thirds, c
 Several overlays at once clutter the picture. Thirds and golden ratio were kept because photographers expect both. Presets named after platforms go out of date and imply an endorsement.
 
 ## Do not build
-Colour editing, layers, cloud storage, AVIF, before/after, smart crop, a large preset library, perspective correction.
+See [ADR 0009](0009-scope-of-crop-features.md), which owns the list.

@@ -8,6 +8,7 @@ on:
     types: [opened, edited, synchronize, reopened]
 
 permissions:
+  contents: read
   pull-requests: read
 
 jobs:
@@ -17,3 +18,17 @@ jobs:
       - uses: amannn/action-semantic-pull-request@v6
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # Its own job so a title failure cannot hide a docs failure, and the reverse.
+  docs:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      # Fails on a broken relative link in the docs, an ADR missing from the index,
+      # or a stale Node version or npm script name.
+      - run: node tools/check-docs.ts
