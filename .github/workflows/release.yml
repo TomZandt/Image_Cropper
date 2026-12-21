@@ -54,6 +54,7 @@ jobs:
     if: ${{ needs.release-please.outputs.release_created == 'true' }}
     name: build (${{ matrix.label }})
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -87,6 +88,15 @@ jobs:
           workspaces: src-tauri
 
       - run: npm ci
+
+      # The pull request checks run on Linux only, so this is where macOS and Windows
+      # are tested. A failure stops the release before any installer is attached.
+      - name: Frontend tests
+        run: npm test
+
+      - name: Rust tests
+        working-directory: src-tauri
+        run: cargo test --locked
 
       - uses: tauri-apps/tauri-action@v1
         env:

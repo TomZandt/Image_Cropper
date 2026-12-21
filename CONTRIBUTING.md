@@ -23,7 +23,7 @@ Test at these agreed seams and prefer them over adding new ones:
 
 - Rust commands, called against a temp folder.
 - The pure Crop module (view space to source pixels), in TypeScript.
-- The CI matrix on Linux, macOS and Windows.
+- The CI checks: Linux on every pull request, Linux, macOS and Windows at release.
 
 ## Commits: Conventional Commits
 
@@ -47,7 +47,7 @@ title.
 ## How work reaches a release
 
 1. **Branch.** Everyone, people and agents alike, works on a branch and opens a pull request into `main`.
-   CI must pass (lint, then Linux, macOS and Windows), and the PR title is a Conventional Commit. PRs are squash-merged.
+   CI must pass (lint, then Linux), and the PR title is a Conventional Commit. PRs are squash-merged.
 2. **`main` is the live development line.** Merging to `main` does not release anything.
 3. **Try it before releasing.** Build locally with `npm run tauri build` from `main` or from any branch. To get
    installers for all three systems without a local setup, run **Actions > Test build > Run workflow** and pick a
@@ -55,7 +55,7 @@ title.
 4. **Release when ready.** After each merge, release-please keeps one open pull request titled "chore: release X.Y.Z",
    with the next version worked out from the Conventional Commits since the last tag, and the changelog. That pull
    request is the release button: merging it tags `vX.Y.Z`, publishes the GitHub release and attaches the Linux,
-   macOS and Windows installers (`.github/workflows/release.yml`). Leave it open until you want to ship.
+   macOS and Windows installers (`.github/workflows/release.yml`), after running the tests on all three first. Leave it open until you want to ship.
 
 ## Versions: Semantic Versioning
 
@@ -66,7 +66,7 @@ breaking change the major (while below 1.0, a breaking change raises the minor).
 
 ## Multi-OS rules
 
-The app ships on Linux, macOS and Windows, and CI builds all three. So:
+The app ships on Linux, macOS and Windows, but pull request CI runs on Linux only, so macOS and Windows are first tested when a release is cut. Keep to these rules so that release run stays green:
 
 - Build paths in Rust with `Path::join` or in JS with `@tauri-apps/api/path`;
   never concatenate with `/` or `\`.
