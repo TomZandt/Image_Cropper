@@ -4,11 +4,12 @@ import { useImageStore, getActiveVersion } from '../stores/imageStore';
 import { CropVersion, Crop, ExportSettings } from '../types';
 import { v4 as uuidv4 } from 'uuid';
 import { fullCrop } from '../lib/crop';
-import { PRESETS, Preset, versionFromPreset, uniquePresetName } from '../lib/presets';
+import { validateCropFields, CropText } from '../lib/crop-fields';
+import { PRESETS, Preset, versionFromPreset, uniquePresetName, fitCrop } from '../lib/presets';
 import { validateName, validateJpegQuality, validateLongEdge, validateFormat, FieldResult } from '../lib/version-fields';
 
 const VersionPanel: React.FC = () => {
-  const { images, currentImageIndex, addCropVersion, setActiveVersion, deleteCropVersion, updateVersionFields } = useImageStore();
+  const { images, currentImageIndex, addCropVersion, setActiveVersion, deleteCropVersion, updateVersionFields, setActiveCrop } = useImageStore();
 
   const currentImage = currentImageIndex !== null ? images[currentImageIndex] : undefined;
   const activeVersion = currentImage && getActiveVersion(currentImage.data);
@@ -58,6 +59,48 @@ const VersionPanel: React.FC = () => {
   const [nameText, setNameText] = useState('');
   const [qualityText, setQualityText] = useState('');
   const [edgeText, setEdgeText] = useState('');
+  const [cropText, setCropText] = useState<CropText>({ x: '', y: '', width: '', height: '' });
+  const [cropError, setCropError] = useState<string | null>(null);
+  const crop = activeVersion?.crop;
+  // Follow the crop as it is dragged on the stage, or changed by undo.
+  useEffect(() => {
+    if (!crop) return;
+    setCropText({ x: String(Math.round(crop.x)), y: String(Math.round(crop.y)), width: String(Math.round(crop.width)), height: String(Math.round(crop.height)) });
+    setCropError(null);
+  }, [crop?.x, crop?.y, crop?.width, crop?.height, activeVersion?.id]);
+
+  const commitCrop = () => {
+    if (!currentImage || !activeVersion) return;
+    const c = activeVersion.crop;
+    // Tabbing through untouched fields must not add an undo step.
+    if (cropText.x === String(Math.round(c.x)) && cropText.y === String(Math.round(c.y)) && cropText.width === String(Math.round(c.width)) && cropText.height === String(Math.round(c.height))) return;
+    const source = { width: currentImage.originalWidth ?? 0, height: currentImage.originalHeight ?? 0 };
+    const result = validateCropFields(cropText, source);
+    if (!result.ok) return setCropError(result.error);
+    setCropError(null);
+    // Typed numbers rarely match a locked shape, so the shape becomes Freeform.
+    const keeps = activeVersion.aspect !== 'Freeform' && /^(\d+):(\d+)$/.test(activeVersion.aspect)
+      ? Math.abs(result.value.width * Number(activeVersion.aspect.split(':')[1]) - result.value.height * Number(activeVersion.aspect.split(':')[0])) < 1
+      : true;
+    setActiveCrop(currentImage.path, result.value, keeps ? undefined : 'Freeform');
+  };
+
+  // Give every other image this version's shape and output settings, so a whole folder gets the same sizes.
+  const handleAddToAll = () => {
+    if (!activeVersion) return;
+    for (const img of images) {
+      if (img.path === currentImage?.path || !img.originalWidth || !img.originalHeight) continue;
+      if (img.data.versions.some((v) => v.name.toLowerCase() === activeVersion.name.toLowerCase())) continue;
+      addCropVersion(img.path, {
+        id: uuidv4(),
+        name: activeVersion.name,
+        aspect: activeVersion.aspect,
+        crop: fitCrop(activeVersion.aspect, { width: img.originalWidth, height: img.originalHeight }),
+        export: { ...activeVersion.export },
+      });
+    }
+  };
+
   const [errors, setErrors] = useState<{ name?: string; quality?: string; edge?: string }>({});
 
   // Reload the fields whenever a different version becomes active.
@@ -195,6 +238,16 @@ const VersionPanel: React.FC = () => {
                   </option>
                 ))}
               </select>
+              {images.length > 1 && activeVersion && (
+                <button
+                  type="button"
+                  onClick={handleAddToAll}
+                  className="h-8 w-full border border-line-strong text-[13px] text-paper transition-colors hover:border-smoke"
+                  title="Give every other image a version with this shape and these settings"
+                >
+                  Add "{activeVersion.name}" to every image
+                </button>
+              )}
               <p className="text-xs text-smoke">Each size exports as its own file. Delete can be undone with Ctrl+Z.</p>
             </div>
           </>
@@ -205,6 +258,26 @@ const VersionPanel: React.FC = () => {
 
         {activeVersion && (
           <div className="space-y-4 p-3 portrait:min-h-0 portrait:overflow-y-auto">
+            <fieldset>
+              <legend className={labelClass}>Crop (pixels in the original)</legend>
+              <div className="grid grid-cols-4 gap-2">
+                {([['x', 'X'], ['y', 'Y'], ['width', 'W'], ['height', 'H']] as const).map(([key, label]) => (
+                  <label key={key} className={labelClass}>
+                    {label}
+                    <input
+                      className={`${inputClass} tabular-nums`}
+                      inputMode="numeric"
+                      value={cropText[key]}
+                      onChange={(e) => setCropText((t) => ({ ...t, [key]: e.target.value }))}
+                      onBlur={commitCrop}
+                      onKeyDown={onEnter(commitCrop)}
+                      aria-invalid={!!cropError}
+                    />
+                  </label>
+                ))}
+              </div>
+              {cropError && <span role="alert" className={errorClass}>{cropError}</span>}
+            </fieldset>
             <label className={labelClass}>
               Name
               <input
