@@ -127,4 +127,10 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for commit style, versioning and the mult
 
 ## Licence
 
-GNU GPLv3. See [LICENSE](LICENSE). The sample pictures in the screenshots are generated placeholders, not photographs.
+Copyright © 2026 Tom Zandt-Valentine.
+
+GNU GPLv3 or later. See [LICENSE](LICENSE). In plain terms: you can use, change and share this app, including for work, as long as anyone you pass it on to gets the same freedoms and the source code.
+
+The name "Image Cropper" and its logo are not covered by the licence. Please don't use them to suggest your copy is the official app.
+
+The sample pictures in the screenshots are generated placeholders, not photographs.
