@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.1.2](https://github.com/TomZandt/Image_Cropper/compare/v0.1.1...v0.1.2) (2026-12-21)
+
+
+### Features
+
+* export progress bar and a note about images not opened yet ([863d2fd](https://github.com/TomZandt/Image_Cropper/commit/863d2fd543b8a1966a4659d2d01d9ec65a108447))
+* **export:** mark images with no crop yet in Export All ([#49](https://github.com/TomZandt/Image_Cropper/issues/49)) ([b233f96](https://github.com/TomZandt/Image_Cropper/commit/b233f96342da17ed3fd753181f719e308a54d832))
+* **ui:** a small 'Buy me a coffee' link in the toolbar ([#44](https://github.com/TomZandt/Image_Cropper/issues/44)) ([f2d2f57](https://github.com/TomZandt/Image_Cropper/commit/f2d2f5782f4dce960d306d940cb77719fe5f520f))
+* **ui:** clearer export labels, 'Fit' zoom readout, first version named 'Crop 1' ([8acd81f](https://github.com/TomZandt/Image_Cropper/commit/8acd81fffa6498729e97ac43ee6597b5e96977cc))
+* **ui:** UX review batch 2 - delete with undo, typed crop fields, Open folder, reopen last folder ([fbf6d23](https://github.com/TomZandt/Image_Cropper/commit/fbf6d23fb64cf4aacaed773eb1aea5a1644d034b))
+
+
+### Bug Fixes
+
+* keep Cargo.lock in step with the release version ([1481e12](https://github.com/TomZandt/Image_Cropper/commit/1481e12b70b013d6e71dae92557d632d9d67a85a))
+
 ## [0.1.1](https://github.com/TomZandt/Image_Cropper/compare/v0.1.0...v0.1.1) (2026-12-20)
 
 
