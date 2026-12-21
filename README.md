@@ -26,7 +26,7 @@ Everything saves as you go, so you can close the app and pick up where you left 
 - **Exact when you need it.** Type the crop's position and size in pixels, or zoom in and pan for fine work.
 - **Colours stay right.** Photos with a colour profile are converted to sRGB on export so they look the same on the web and on phones.
 - **Tidy exports.** Put each size in its own folder (`Square 1x1/IMG_0001.jpg`), or keep everything in one folder with the size in the name (`IMG_0001 - Square 1x1.jpg`). Names are safe on every system, and you are warned before a file is replaced.
-- **Big folders are fine.** Export all shows a progress bar, and the window stays responsive.
+- **Big folders are fine.** Export all shows a progress bar, and the window stays responsive. Before it starts, Export all lists every photo you have not opened yet, marked "No crop yet", and those photos are exported whole.
 - **Picks up where you left off.** The app reopens your last folder, and remembers where you last exported.
 
 ![The export panel listing the files that will be written](docs/screenshots/export.png)
